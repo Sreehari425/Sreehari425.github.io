@@ -1,190 +1,12 @@
-if ('scrollRestoration' in history) {
-    history.scrollRestoration = 'manual';
-}
+// The fake shell. The real one lives in vm.js.
+// v86Mode says which of the two the on-screen keyboard types into.
 
-const terminalView = document.getElementById('terminal-view');
-const guiView = document.getElementById('gui-view');
-const blogView = document.getElementById('blog-view');
-const navHome = document.getElementById('nav-home');
-const navWork = document.getElementById('nav-work');
-const navTerminal = document.getElementById('nav-terminal');
-const navBlog = document.getElementById('nav-blog');
-const mobileMenuToggle = document.getElementById('mobile-menu-toggle');
-const siteNavigation = document.getElementById('site-navigation');
-
+const screenEl = document.getElementById('screen');
 const output = document.getElementById('output');
 const input = document.getElementById('cli-input');
-const promptEl = document.querySelector('.input-line .prompt'); // cache the REAL prompt span
-const navIndicator = document.querySelector('.nav-indicator');
+const promptEl = document.querySelector('.input-line .prompt');
 
-let term = null;
-let fitAddon = null;
-
-function initXterm() {
-    if (term) return;
-    term = new Terminal({
-        fontFamily: '"VT323", monospace',
-        fontSize: 18,
-        allowTransparency: true,
-        theme: {
-            background: '#00000000',
-            foreground: '#00c9a7',
-            cursor: '#00c9a7',
-            cursorAccent: '#08090a',
-            selection: 'rgba(0, 201, 167, 0.3)',
-        },
-        cursorBlink: true,
-        cursorStyle: 'block'
-    });
-    fitAddon = new FitAddon.FitAddon();
-    term.loadAddon(fitAddon);
-    term.open(document.getElementById('v86-xterm-container'));
-    
-    // Prevent native keyboard from appearing in xterm on mobile
-    if (isMobile()) {
-        const xtermTextarea = document.querySelector('.xterm-helper-textarea');
-        if (xtermTextarea) {
-            xtermTextarea.setAttribute('inputmode', 'none');
-            xtermTextarea.setAttribute('readonly', 'readonly');
-        }
-    }
-    
-    // Unified input handler to track 'poweroff' and 'exit' commands
-    term.onData(data => {
-        handleV86Input(data);
-    });
-
-    // Watch for size changes using ResizeObserver (handles CSS transitions & un-hiding)
-    const resizeObserver = new ResizeObserver(() => {
-        if (v86Mode && fitAddon) fitAddon.fit();
-    });
-    resizeObserver.observe(document.getElementById('v86-xterm-container'));
-
-    window.addEventListener('resize', () => {
-        if (v86Mode && fitAddon) fitAddon.fit();
-    });
-}
-
-function updateNavIndicator(activeElement) {
-    if (!navIndicator || !activeElement) return;
-    const { offsetLeft, offsetWidth } = activeElement;
-    navIndicator.style.transform = `translateY(-50%) translateX(${offsetLeft}px)`;
-    navIndicator.style.width = `${offsetWidth}px`;
-}
-
-function setGuiNavActive(activeElement) {
-    [navHome, navWork, navTerminal, navBlog].forEach(link => link.classList.remove('active-pill'));
-    activeElement.classList.add('active-pill');
-    updateNavIndicator(activeElement);
-}
-
-function showView(view) {
-    guiView.classList.toggle('hidden', view !== 'gui');
-    terminalView.classList.toggle('hidden', view !== 'terminal');
-    blogView.classList.toggle('hidden', view !== 'blog');
-
-    if (view === 'terminal') {
-        setGuiNavActive(navTerminal);
-        document.title = promptEl.textContent.trim();
-        input.focus();
-    } else if (view === 'blog') {
-        setGuiNavActive(navBlog);
-        document.title = 'Blog | Sreehari';
-    } else {
-        setGuiNavActive(navHome);
-        updateGuiSectionNav();
-        document.title = 'THIN. | Sreehari';
-    }
-}
-
-function scrollToSection(id) {
-    showView('gui');
-    if (id === 'work') setGuiNavActive(navWork);
-    if (id === 'home') setGuiNavActive(navHome);
-    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-}
-
-navHome.addEventListener('click', (e) => {
-    e.preventDefault();
-    scrollToSection('home');
-});
-
-navWork.addEventListener('click', (e) => {
-    e.preventDefault();
-    scrollToSection('work');
-});
-
-navTerminal.addEventListener('click', (e) => {
-    e.preventDefault();
-    showView('terminal');
-});
-
-navBlog.addEventListener('click', (e) => {
-    e.preventDefault();
-    showView('blog');
-});
-
-function setMobileMenu(open) {
-    siteNavigation.classList.toggle('mobile-menu-open', open);
-    mobileMenuToggle.classList.toggle('menu-open', open);
-    mobileMenuToggle.setAttribute('aria-expanded', String(open));
-}
-
-mobileMenuToggle.addEventListener('click', () => {
-    setMobileMenu(!siteNavigation.classList.contains('mobile-menu-open'));
-});
-
-siteNavigation.addEventListener('click', (e) => {
-    if (e.target.closest('a')) setMobileMenu(false);
-});
-
-document.addEventListener('click', (e) => {
-    if (!e.target.closest('.nav-bar')) setMobileMenu(false);
-});
-
-document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') setMobileMenu(false);
-});
-
-document.querySelectorAll('[data-view="terminal"]').forEach(link => {
-    link.addEventListener('click', (e) => {
-        e.preventDefault();
-        showView('terminal');
-    });
-});
-
-document.querySelectorAll('[data-scroll-target]').forEach(link => {
-    link.addEventListener('click', (e) => {
-        e.preventDefault();
-        scrollToSection(link.dataset.scrollTarget);
-    });
-});
-
-const guiSections = document.querySelectorAll('.gui-view > section[id]');
-let sectionNavFrame = null;
-
-function updateGuiSectionNav() {
-    if (!terminalView.classList.contains('hidden') || !blogView.classList.contains('hidden')) return;
-    if (sectionNavFrame) return;
-
-    sectionNavFrame = requestAnimationFrame(() => {
-        const marker = Math.max(120, window.innerHeight * 0.3);
-        let activeSection = guiSections[0];
-
-        guiSections.forEach(section => {
-            if (section.getBoundingClientRect().top <= marker) activeSection = section;
-        });
-
-        setGuiNavActive(activeSection.id === 'work' ? navWork : navHome);
-        sectionNavFrame = null;
-    });
-}
-
-window.addEventListener('scroll', updateGuiSectionNav, { passive: true });
-window.addEventListener('resize', updateGuiSectionNav);
-
-const COMMAND_LIST = ['help', 'ls', 'cat', 'whoami', 'clear', 'gui', 'uname', 'cd', 'pwd', 'uptime', 'date', 'linux', 'boot'];
-const FILE_LIST = ['aboutme.txt', 'projects/', 'contact.txt', '/etc/hostname', '/etc/os-release'];
+const COMMAND_LIST = ['help', 'ls', 'cat', 'whoami', 'clear', 'gui', 'uname', 'cd', 'pwd', 'uptime', 'date', 'linux', 'boot', 'wallpaper', 'fetch', 'exit'];
 
 const ROAST_QUOTES = [
     { text: "how did you even get here", weight: 0.3 },
@@ -200,26 +22,29 @@ const isMobile = () => {
 
 const HELP_TEXT = `
 Available commands:
-  help     - Show this help message
-  ls       - List directory contents
-  cat      - Read a file
-  whoami   - Display user info
-  uname    - Display system info
-  cd       - Change directory
-  pwd      - Print working directory
-  uptime   - Display system uptime
-  date     - Display current date and time
-  clear    - Clear the terminal
-  gui      - Open GUI view
-  linux    - Boot into real Linux (v86)
+  help      - Show this help message
+  ls        - List directory contents
+  cat       - Read a file
+  whoami    - Display user info
+  uname     - Display system info
+  cd        - Change directory
+  pwd       - Print working directory
+  uptime    - Display system uptime
+  date      - Display current date and time
+  clear     - Clear the terminal
+  gui       - Go to the home window
+  linux     - Boot into real Linux (v86)
+  wallpaper - Change the wallpaper (and every colour)
+  fetch     - What this desktop is made of
+  exit      - Close this window
 `;
 
 const PROJECTS = {
     'presenceforge': '\nA Discord Rich Presence client library in Rust, supporting multiple async runtimes.\nFeatures include Flatpak detection, Unix sockets, and Windows named pipes.\nLink: https://github.com/Sreehari425/presenceforge\n',
-    'q6w': '\nPlays videos as your Wayland wallpaper.\nBuilt with wgpu and GStreamer. and it efficent.\nLink: https://github.com/Sreehari425/q6w\n',
+    'q6w': '\nPlays videos as your Wayland wallpaper.\nBuilt with wgpu and GStreamer.\nLink: https://github.com/Sreehari425/q6w\n',
     'ping-pong': '\nA simple ping pong game combining x86-64 Assembly and C.\nGame logic and collision in pure Assembly, rendering handled by C with SDL2.\nLink: https://github.com/Sreehari425/ping-pong\n',
-    'saeos': '\nA small bare-metal operating system written in Rust.\nBoots as a 64-bit kernel through legacy BIOS and UEFI, with memory management, drivers, timers, and a basic shell.\nLink: https://github.com/Sreehari425/saeos\n',
-    'this-website': '\na portfolio that got out of hand.\nstarted as a fake terminal. ended up with a real linux kernel.\nvanilla JS, v86, and a custom buildroot image.\nLink: https://github.com/Sreehari425/Sreehari425.github.io\n'
+    'saeos': '\nA Unix-like operating system for x86-64, written in Rust from scratch.\nBoots on BIOS and UEFI, and runs in QEMU. Now split across its own organization.\nLink: https://github.com/sae-os\n',
+    'this-website': '\na portfolio that got out of hand.\nstarted as a fake terminal. ended up with a real linux kernel.\nvanilla JS, v86, and a custom linux image built with nix.\nLink: https://github.com/Sreehari425/Sreehari425.github.io\n'
 };
 
 const CONTRIBUTIONS_TEXT = `\nQuantumLauncher by mrmayman\nWine by WineHQ\n`;
@@ -341,9 +166,8 @@ function addLine(text, className = '') {
             const a = document.createElement('a');
             a.href = match[0];
             a.target = '_blank';
+            a.rel = 'noopener';
             a.textContent = match[0];
-            a.style.color = 'inherit';
-            a.style.textDecoration = 'underline';
             div.appendChild(a);
             lastIdx = match.index + match[0].length;
         }
@@ -358,7 +182,7 @@ function addLine(text, className = '') {
     output.appendChild(div);
     // Only auto-scroll if we are already near the bottom, or if this was triggered by user input
     // This stops it from hijacking scroll when reading output history
-    terminalView.scrollTop = terminalView.scrollHeight;
+    screenEl.scrollTop = screenEl.scrollHeight;
 }
 
 function handleAutocomplete() {
@@ -453,7 +277,7 @@ function processCommand(cmd) {
                 pattern = arg.substring(dirSplitIdx + 1);
             }
 
-            const regexStr = '^' + pattern.replace(/\./g, '\\.').replace(/\*/g, '.*') + '$';
+            const regexStr = '^' + pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*') + '$';
             const regex = new RegExp(regexStr);
 
             const dir = VFS[dirPart];
@@ -629,7 +453,6 @@ function processCommand(cmd) {
                     if (!v86Mode) {
                         const prompt = getPromptStr();
                         promptEl.textContent = prompt;
-                        document.title = prompt.trim();
                     }
                 }
             } else if (target && target.type === 'file') {
@@ -677,11 +500,49 @@ function processCommand(cmd) {
             break;
         case 'gui':
             if (args.includes('--help')) {
-                addLine('Usage: gui\nOpen the graphical user interface (blog view).\n\n      --help     display this help and exit');
+                addLine('Usage: gui\nLeave the shell and go to the home window.\n\n      --help     display this help and exit');
                 break;
             }
             if (!validateFlags('gui', args.slice(1), [])) break;
-            showView('gui');
+            wm.open('home');
+            break;
+        case 'wallpaper':
+            if (args.includes('--help')) {
+                addLine(`Usage: wallpaper [NAME]\nChange the wallpaper and generate a matching colour scheme.\nWith no NAME, open the switcher.\n\n  ${theme.walls.join('  ')}\n\n      --help     display this help and exit`);
+                break;
+            }
+            if (!args[1]) theme.pick();
+            else if (theme.walls.includes(args[1])) theme.set(args[1]);
+            else addLine(`wallpaper: ${args[1]}: not one of ${theme.walls.join(', ')}`);
+            break;
+        case 'fetch': {
+            if (args.includes('--help')) {
+                addLine('Usage: fetch\nShow what this desktop is made of.\n\n      --help     display this help and exit');
+                break;
+            }
+            const up = Math.round(performance.now() / 60000);
+            addLine([
+                ['wm', 'wm.js, tiling'], ['shell', 'this one is fake'],
+                ['kernel', `Linux 6.12, in v86 (${vmState})`],
+                ['wallpaper', theme.current()], ['scheme', `${theme.scheme().dark ? 'dark' : 'light'}, from the wallpaper`],
+                ['display', `${innerWidth}x${innerHeight}`], ['uptime', up === 1 ? '1 minute' : `${up} minutes`],
+            ].map(([k, v]) => k.padEnd(11) + v).join('\n'));
+            const row = document.createElement('div');
+            row.className = 'swatches';
+            for (const name of ['--term-text', '--primary', '--accent', '--term-accent', '--raise', '--solid']) {
+                const block = document.createElement('span');
+                block.style.background = `var(${name})`;
+                row.append(block);
+            }
+            output.append(row);
+            break;
+        }
+        case 'exit':
+            if (args.includes('--help')) {
+                addLine('Usage: exit\nClose the shell and its window.\n\n      --help     display this help and exit');
+                break;
+            }
+            wm.close('fakesh');
             break;
         case 'linux':
         case 'boot':
@@ -690,7 +551,8 @@ function processCommand(cmd) {
                 break;
             }
             if (!validateFlags(command, args.slice(1), [])) break;
-            startV86();
+            wm.open('linux');
+            bootLinux();
             break;
         case '':
             break;
@@ -699,235 +561,7 @@ function processCommand(cmd) {
     }
 }
 
-let emulator = null;
-let v86Mode = false;        // true when Linux is running
-let v86InputBuffer = '';
-
-function handleV86Input(data) {
-    if (!v86Mode || !emulator) return;
-    
-    // Always send the data to the serial console
-    emulator.serial0_send(data);
-    
-    // Track inputs for poweroff/exit detection (one or more characters)
-    for (let i = 0; i < data.length; i++) {
-        const char = data[i];
-        if (char === '\r' || char === '\n') {
-            const cmd = v86InputBuffer.trim().toLowerCase();
-            v86InputBuffer = '';
-            if (cmd === 'poweroff' || cmd.endsWith('poweroff')) {
-                // Wait 1.5s for command to execute before stopping emulator
-                setTimeout(() => { if (emulator) emulator.stop(); }, 1500);
-            }
-        } else if (char === '\x7f' || char === '\b') {
-            v86InputBuffer = v86InputBuffer.slice(0, -1);
-        } else {
-            // Keep only alphanumeric characters for command detection (no spaces/symbols for simplicity)
-            v86InputBuffer += char.replace(/[^a-zA-Z]/g, '');
-        }
-    }
-}
-
-// Pipe a byte from v86 serial into our terminal, stripping ANSI escapes
-// handleSerialOutput removed since xterm handles ANSI natively
-
-function startV86() {
-    if (emulator) {
-        addLine("Linux is already running. Type commands below — you're talking to a real kernel!");
-        return;
-    }
-
-    const V86Class = typeof V86 !== 'undefined' ? V86 : (typeof V86Starter !== 'undefined' ? V86Starter : null);
-    if (!V86Class) {
-        addLine('Error: libv86.js failed to load. Run the site via a local HTTP server (not file://).', 'error');
-        return;
-    }
-
-    addLine("── Booting real Linux kernel via WASM ──────────────────────", "dim");
-    addLine("Kernel output will stream here. Auto-logging in as root...", "dim");
-    addLine("Note: to go back to default terminal use poweroff", "dim");
-
-    addLine("────────────────────────────────────────────────────────────", "dim");
-
-    try {
-        emulator = new V86Class({
-            wasm_path: "v86.wasm",
-            memory_size: 32 * 1024 * 1024,
-            vga_memory_size: 2 * 1024 * 1024,
-            bios: { url: "bios/seabios.bin" },
-            vga_bios: { url: "bios/vgabios.bin" },
-            cdrom: { url: "images/v86-linux.iso" },
-            autostart: true,
-            disable_keyboard: true,
-            disable_mouse: true,
-            disable_speaker: true,
-            cmdline: "rw root=/dev/sr0 console=ttyS0",
-        });
-
-        // Switch to Linux mode immediately
-        v86Mode = true;
-        
-        // Hide mock terminal interface, launch xterm
-        output.classList.add('hidden');
-        document.querySelector('.input-line').classList.add('hidden');
-        document.querySelector('.header-text').classList.add('hidden');
-        document.getElementById('v86-xterm-container').classList.remove('hidden');
-        terminalView.classList.add('linux-mode');
-        terminalView.scrollTop = 0; // Ensure we start at the top to clear the fixed navbar
-        
-        if (isMobile()) updateMobileSuggestions('linux');
-        
-        initXterm();
-        fitAddon.fit();
-        term.focus();
-
-        term.write('\x1b[38;2;0;201;167m\r\n' +
-            '   _____                  _                 _\r\n' +
-            '  / ____|                | |               (_)\r\n' +
-            ' | (___  _ __ ___  ___| |__   __ _ _ __ _ \r\n' +
-            '  \\___ \\| \'__/ _ \\/ _ \\ \'_ \\ / _` | \'__| |\r\n' +
-            '  ____) | | |  __/  __/ | | | (_| | |  | |\r\n' +
-            ' |_____/|_|  \\___|\\___|_| |_|\\__,_|_|  |_|\r\n' +
-            '                                           \r\n' +
-            ' [ LINUX KERNEL INITIALIZED ]\r\n' +
-            ' [ NOTE: WAIT FOR THE ROOT LOGIN ]\r\n' +
-            ' [ TYPE "poweroff" TO RETURN ]\r\n' +
-            '\x1b[0m\r\n\r\n');
-
-        // Pipe serial0 output directly into xterm!
-        let loginSent = false;
-        let loginBuffer = '';
-        
-        emulator.add_listener("serial0-output-byte", (charCode) => {
-            // 0xFF (255) is a spurious serial artifact from v86's emulation
-            // that renders as ÿ  skip it entirely
-            // i have no idea why it comes but it does work 
-            if (charCode === 0xFF) return;
-            const char = String.fromCharCode(charCode);
-            if (term) term.write(char);
-            
-            // Auto-login logic
-            if (!loginSent) {
-                loginBuffer += char;
-                if (loginBuffer.toLowerCase().includes('login:')) {
-                    loginSent = true;
-                    setTimeout(() => {
-                        emulator.serial0_send("root\n");
-                        // Send a clear after a further delay to clean up any stray
-                        // characters (e.g. a lone "ÿ") that appear from the kernel
-                        // boot sequence before the shell prompt settles
-                        setTimeout(() => {
-                            emulator.serial0_send("clear\n");
-                        }, 1500);
-                    }, 500); // 500ms delay to let prompt render fully
-                }
-                if (loginBuffer.length > 200) loginBuffer = loginBuffer.slice(-100);
-            }
-        });
-
-        let hasHalted = false;
-        emulator.add_listener("emulator-stopped", () => {
-            if (hasHalted) return;
-            hasHalted = true;
-            // Restore Fake Terminal
-            document.getElementById('v86-xterm-container').classList.add('hidden');
-            output.classList.remove('hidden');
-            document.querySelector('.input-line').classList.remove('hidden');
-            document.querySelector('.header-text').classList.remove('hidden');
-            terminalView.classList.remove('linux-mode');
-            
-            if (isMobile()) updateMobileSuggestions('mock');
-            
-            addLine("\n── Linux kernel halted ──", "error");
-            v86Mode = false;
-            emulator = null;
-            
-            const origPrompt = getPromptStr();
-            promptEl.textContent = origPrompt;
-            document.title = origPrompt.trim();
-            // Optional: don't aggressively focus input to allow scrolling
-            // input.focus();
-        });
-
-    } catch (e) {
-        // Restore Fake Terminal
-        document.getElementById('v86-xterm-container').classList.add('hidden');
-        output.classList.remove('hidden');
-        document.querySelector('.input-line').classList.remove('hidden');
-        document.querySelector('.header-text').classList.remove('hidden');
-        terminalView.classList.remove('linux-mode');
-        
-        addLine(`Failed to start emulator: ${e.message}`, "error");
-        emulator = null;
-        v86Mode = false;
-        promptEl.textContent = getPromptStr();
-        input.placeholder = '';
-        input.focus();
-    }
-}
-
 input.addEventListener('keydown', (e) => {
-    if (v86Mode && emulator) {
-        const sendStr = (s) => emulator.serial0_send(s);
-
-        switch (e.key) {
-            case 'Enter':
-                e.preventDefault();
-                const v86Cmd = input.value.trim();
-                sendStr(input.value + '\n');
-                input.value = '';
-                
-                // If the user types poweroff, let's gracefully stop the emulator
-                // after a short delay to let the command run
-                if (v86Cmd === 'poweroff') {
-                    setTimeout(() => {
-                        if (emulator) {
-                            emulator.stop();
-                        }
-                    }, 1500); // give it 1.5s to print shutdown messages
-                }
-                break;
-            case 'Backspace':
-                e.preventDefault();
-                handleV86Input('\x7f');
-                break;
-            case 'Tab':
-                e.preventDefault();
-                handleV86Input('\t');
-                break;
-            case 'ArrowUp':
-                e.preventDefault();
-                handleV86Input('\x1b[A');
-                break;
-            case 'ArrowDown':
-                e.preventDefault();
-                handleV86Input('\x1b[B');
-                break;
-            case 'ArrowRight':
-                e.preventDefault();
-                handleV86Input('\x1b[C');
-                break;
-            case 'ArrowLeft':
-                e.preventDefault();
-                handleV86Input('\x1b[D');
-                break;
-            case 'Enter':
-                e.preventDefault();
-                handleV86Input('\n');
-                break;
-            default:
-                if (e.ctrlKey && e.key.length === 1) {
-                    e.preventDefault();
-                    // Ctrl+C = \x03, Ctrl+D = \x04, etc.
-                    sendStr(String.fromCharCode(e.key.toUpperCase().charCodeAt(0) - 64));
-                }
-                // Regular printable chars: let the browser handle typing into
-                // the input box normally; they'll be sent on Enter
-        }
-        return;
-    }
-
-    // Normal mock terminal mode
     if (e.key === 'Enter') {
         processCommand(input.value);
         input.value = '';
@@ -938,7 +572,7 @@ input.addEventListener('keydown', (e) => {
 });
 
 // Focus input on click anywhere in terminal (works in both mock and Linux mode)
-terminalView.addEventListener('click', (e) => {
+screenEl.addEventListener('click', (e) => {
     // Prevent focus stealing if user is selecting text
     if (window.getSelection().toString().trim().length > 0) return;
     
@@ -948,8 +582,8 @@ terminalView.addEventListener('click', (e) => {
     // Ignore clicks on the scrollbar
     if (e.offsetX > e.target.clientWidth) return;
 
-    if (v86Mode && term) {
-        term.focus();
+    if (v86Mode && focusedTerm()) {
+        focusedTerm().focus();
     } else {
         input.focus({ preventScroll: true });
     }
@@ -958,7 +592,6 @@ terminalView.addEventListener('click', (e) => {
 // Update prompt in HTML
 const initialPrompt = getPromptStr();
 promptEl.textContent = initialPrompt;
-document.title = initialPrompt.trim();
 
 function initKeyboard() {
     const keyboard = document.getElementById('keyboard');
@@ -975,7 +608,8 @@ function initKeyboard() {
         const rowDiv = document.createElement('div');
         rowDiv.className = 'keyboard-row';
         row.forEach(key => {
-            const keyDiv = document.createElement('div');
+            const keyDiv = document.createElement('button');
+            keyDiv.type = 'button';
             keyDiv.className = 'key';
             keyDiv.textContent = key;
             
@@ -1020,10 +654,10 @@ function initKeyboard() {
                     }
                 }
                 
-                if (v86Mode && term) {
-                    term.focus();
+                if (v86Mode && focusedTerm()) {
+                    focusedTerm().focus();
                 } else {
-                    input.focus();
+                    input.focus({ preventScroll: true });
                 }
             };
             rowDiv.appendChild(keyDiv);
@@ -1041,7 +675,8 @@ function updateMobileSuggestions(mode) {
     const commands = mode === 'linux' ? ['poweroff', 'ls', 'vi', 'Esc', 'Ctrl+C', 'Ctrl+Z', 'Ctrl+D'] : ['ls', 'help', 'whoami', 'uptime', 'gui'];
     
     commands.forEach(cmd => {
-        const span = document.createElement('span');
+        const span = document.createElement('button');
+        span.type = 'button';
         span.className = 'suggestion-tag';
         span.textContent = cmd;
         span.onclick = () => {
@@ -1057,11 +692,11 @@ function updateMobileSuggestions(mode) {
                 } else {
                     handleV86Input(cmd + '\n');
                 }
-                if (term) term.focus();
+                focusedTerm()?.focus();
             } else {
                 processCommand(cmd);
                 input.value = '';
-                input.focus();
+                input.focus({ preventScroll: true });
             }
         };
         suggestionsContainer.appendChild(span);
@@ -1101,17 +736,9 @@ function initMobileSupport() {
     addLine("- basic linux knowledge");
 }
 
-// Initial View
-showView('gui');
-window.scrollTo(0, 0);
-
 // Auto-run commands
 processCommand('help');
 processCommand('ls');
 
 initMobileSupport();
-// Add resize listener to update indicator position
-window.addEventListener('resize', () => {
-    const activeLink = document.querySelector('.nav-links a.active-pill');
-    updateNavIndicator(activeLink);
-});
+screenEl.scrollTop = 0;
