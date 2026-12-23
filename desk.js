@@ -728,7 +728,7 @@ const desktop = (() => {
     const context = $('context');
     const items = [...context.querySelectorAll('button')];
     const acts = {
-        term: () => openTerm(), menu: () => wm.menu(), walls: () => theme.pick(), lock: () => lockUp(),
+        term: () => openTerm(), menu: () => wm.menu(), all: () => wm.all(), walls: () => theme.pick(), lock: () => lockUp(),
         full: () => Promise.resolve(switches.full.flip()).catch(() => {}),
     };
     function closeContext() { if (context.matches(':popover-open')) context.hidePopover(); }
@@ -1068,8 +1068,85 @@ const desktop = (() => {
     }
     const clear = () => { alive().forEach((b) => rub(b, 180)); typing(); };
 
+    // The clock in the bar opens up into the whole lock screen, and folds back into the bar.
+    // What's written on it goes along: every digit has a place in both.
+    const pill = clock.closest('.pill');
+    const rectOf = (el) => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; };
+    // Where the letters of a piece of text are
+    function letters(el) {
+        const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        const out = [];
+        for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+            for (let i = 0; i < n.length; i++) {
+                const range = document.createRange();
+                range.setStart(n, i);
+                range.setEnd(n, i + 1);
+                out.push({ c: n.data[i], ...rectOf(range) });
+            }
+        }
+        return out;
+    }
+    // Read while the bar may be shrunk away behind the lock screen, so hold it at full size for that
+    function measureClock() {
+        const top = document.querySelector('header.bar');
+        Object.assign(top.style, { transition: 'none', scale: '1' });
+        const box = rectOf(pill);
+        const m = box.w && !calm.matches && {
+            box,
+            chip: rectOf($('clock-time')),
+            digits: letters($('clock-time')).filter(({ c }) => /\d/.test(c)),
+            date: rectOf($('clock-date')),
+            sky: rectOf(clock.querySelector('[data-wx="icon"]')),
+            temp: rectOf(clock.querySelector('[data-wx="temp"]')),
+        };
+        top.style.scale = '';
+        void top.offsetWidth;
+        top.style.transition = '';
+        return m;
+    }
+    // Both ways are the same picture, played forwards or backwards
+    function unfold(m, back, how) {
+        const cut = ({ x, y, w, h }, r) => `inset(${y}px ${innerWidth - x - w}px ${innerHeight - y - h}px ${x}px round ${r}px)`;
+        const all = [];
+        const run = (el, frames, more) => all.push(el.animate(back ? frames.toReversed() : frames, { ...how, ...more }));
+        const travel = (el, from, more = {}) => {
+            const to = rectOf(el);
+            if (!from?.w || !to.w) return;
+            const k = from.h / to.h;
+            const at = `translate(${from.x + from.w / 2 - to.x - to.w / 2}px, ${from.y + from.h / 2 - to.y - to.h / 2}px) scale(${k})`;
+            run(el, [{ transform: at, ...more }, { transform: 'none', ...Object.fromEntries(Object.keys(more).map((p) => [p, getComputedStyle(el)[p]])) }]);
+        };
+        const ink = getComputedStyle($('clock-time')).color;
+        // Letters have different line heights in the two places, so go by the size of the type
+        const big = [...$('lock-hour').children, ...$('lock-minute').children];
+        const small = parseFloat(getComputedStyle($('clock-time')).fontSize);
+        big.forEach((el, i) => {
+            const from = m.digits[i];
+            if (!from) return;
+            const h = rectOf(el).h * small / parseFloat(getComputedStyle(el).fontSize);
+            travel(el, { ...from, y: from.y + (from.h - h) / 2, h }, { color: ink });
+        });
+        travel(lock.querySelector('[data-wx="icon"]'), m.sky);
+        travel(lock.querySelector('[data-wx="temp"]'), m.temp);
+        travel($('lock-date'), m.date);
+        // The coloured patch behind the time spreads out and is gone
+        const chip = document.createElement('i');
+        chip.className = 'lock-chip';
+        Object.assign(chip.style, { left: `${m.chip.x}px`, top: `${m.chip.y}px`, width: `${m.chip.w}px`, height: `${m.chip.h}px` });
+        lock.prepend(chip);
+        run(chip, [{ opacity: 1, scale: 1 }, { opacity: 0, scale: 3, offset: 0.3 }, { opacity: 0, scale: 3 }], { fill: 'both' });
+        all.at(-1).onfinish = () => { if (!back) chip.remove(); };
+        const { backgroundColor } = getComputedStyle(lock);
+        run(lock, [
+            { clipPath: cut(m.box, m.box.h / 2), backgroundColor: getComputedStyle(pill).backgroundColor },
+            { clipPath: cut({ x: -24, y: -24, w: innerWidth + 48, h: innerHeight + 48 }, 72), backgroundColor },
+        ]);
+        return all;
+    }
+
     function lockUp(quiet = false) {
         if (lock.open) return;
+        const m = measureClock();
         $('lock-hour').replaceChildren();
         $('lock-minute').replaceChildren();
         document.querySelectorAll('dialog[open]').forEach((d) => d.close());
@@ -1088,11 +1165,14 @@ const desktop = (() => {
         raiseShade();
         if (!quiet) sound.play('lock');
         if (calm.matches) return;
-        lock.animate({ opacity: [0, 1] }, { duration: 350, easing: 'ease-out' });
+        if (m) unfold(m, false, { duration: 620, easing: 'cubic-bezier(.45, 0, .1, 1)' });
+        else lock.animate({ opacity: [0, 1] }, { duration: 350, easing: 'ease-out' });
         const arrive = (el, translate, delay) => el.animate({ opacity: [0, 1], translate: [translate, '0 0'] }, { duration: 800, delay, easing: OUT, fill: 'backwards' });
-        arrive(lock.querySelector('.lock-wx'), '0 -24px', 0);
+        if (!m) arrive(lock.querySelector('.lock-wx'), '0 -24px', 0);
+        else arrive(lock.querySelector('.lock-wx > div'), '0 -24px', 420);
         arrive(lock.querySelector('.lock-chips'), '0 -24px', 50);
-        arrive(lock.querySelector('.lock-clock'), '-30px 22px', 90);
+        if (!m) arrive(lock.querySelector('.lock-clock'), '-30px 22px', 90);
+        else for (const el of [$('lock-half'), $('lock-hello')]) arrive(el, '0 22px', 380);
         [...lock.querySelector('.lock-cards').children].forEach((el, i) => arrive(el, '44px 0', 140 + 110 * i));
         arrive(lock.querySelector('.lock-acts'), '0 30px', 400);
     }
@@ -1108,10 +1188,23 @@ const desktop = (() => {
             dots.slice(-16).forEach((b, i) => b.animate({ translate: ['0 0', '0 -7px', '0 0'] }, { duration: 300, delay: 22 * i, easing: 'ease-in-out' }));
         }
         setTimeout(() => {
+            const m = measureClock();
             document.body.classList.remove('locked');
-            theme.shut(lock, () => [
-                lock.animate({ opacity: [1, 0], scale: [1, 1.05] }, { duration: 320, easing: 'cubic-bezier(.3, 0, .8, .4)', fill: 'forwards' }),
-            ], 320, () => { drawLinux(); wm.refocus(); });
+            if (m) document.body.classList.add('folding');
+            const time = m ? 480 : 320;
+            const how = { duration: time, fill: 'both' };
+            theme.shut(lock, () => (m ? [
+                ...unfold(m, true, { ...how, easing: 'cubic-bezier(.5, 0, .15, 1)' }),
+                ...[$('lock-half'), $('lock-hello'), lock.querySelector('.lock-wx > div'), lock.querySelector('.lock-chips'), lock.querySelector('.lock-cards'), lock.querySelector('.lock-acts')]
+                    .map((el) => el.animate({ opacity: [getComputedStyle(el).opacity, 0] }, { duration: 160, fill: 'both' })),
+            ] : [
+                lock.animate({ opacity: [1, 0], scale: [1, 1.05] }, { ...how, easing: 'cubic-bezier(.3, 0, .8, .4)' }),
+            ]), time, () => {
+                lock.querySelector('.lock-chip')?.remove();
+                document.body.classList.remove('folding');
+                drawLinux();
+                wm.refocus();
+            });
         }, calm.matches ? 0 : 420 + 22 * Math.min(16, dots.length));
     }
 

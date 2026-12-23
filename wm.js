@@ -43,12 +43,18 @@ const wm = (() => {
         b.type = 'button';
         b.hidden = true;
         b.append(String(n), document.createElement('span'));
-        b.addEventListener('click', () => toSpace(n));
+        // The one you're on has nowhere to take you, so it shows you all of them
+        b.addEventListener('click', () => { if (n === current && !view.on()) lookAll(); else toSpace(n); });
         bar.append(b);
         return { n, b };
     });
 
     const ws = () => spaces[current];
+    // Workspaces in use, the one on screen, and the next free one, so there's always somewhere to go
+    const shownSpaces = () => {
+        const free = tabs.find(({ n }) => !spaces[n].root && n !== current)?.n;
+        return tabs.map(({ n }) => n).filter((n) => spaces[n].root || n === current || n === free);
+    };
     const isTerm = (id) => id === 'linux' || id.startsWith('term-');
     const leaves = (n) => (!n ? [] : typeof n === 'string' ? [n] : [...leaves(n.a), ...leaves(n.b)]);
     const spaceOf = (id) => Object.keys(spaces).map(Number).find((s) => leaves(spaces[s].root).includes(id));
@@ -164,7 +170,10 @@ const wm = (() => {
         if (!first && drawn !== current) previous = drawn;
         drawn = current;
         let nth = 0;
-        for (const [id, el] of Object.entries(wins)) {
+        if (view.on()) {
+            view.layout();
+            for (const [id, el] of Object.entries(wins)) el.classList.toggle('focused', id in rects && id === focus);
+        } else for (const [id, el] of Object.entries(wins)) {
             const shown = id in rects && (!single || id === focus);
             const wasHidden = el.hidden;
             if (!shown && slide) ghost(el, { translate: ['0px', `${-slide}px`] }, 450, EASE);
@@ -183,8 +192,8 @@ const wm = (() => {
         fresh = null;
 
         desk.querySelectorAll('.gap').forEach((g) => g.remove());
-        if (!single) handles.forEach(addHandle);
-        empty.hidden = Boolean(root);
+        if (!single && !view.on()) handles.forEach(addHandle);
+        empty.hidden = Boolean(root) || view.on();
 
         drawSpaces();
         tasks.replaceChildren(...Object.values(spaces).flatMap((s) => leaves(s.root)).map((id) => {
@@ -241,19 +250,18 @@ const wm = (() => {
         location.reload();
     }
 
-    // Workspaces in use, the one on screen, and the next free one, so there's always somewhere
-    // to go with the mouse. Each is named after the window you were last in.
+    // Each is named after the window you were last in
     function drawSpaces() {
         desktop.space(current);
-        const free = tabs.find(({ n }) => !spaces[n].root && n !== current)?.n;
+        const listed = shownSpaces();
         for (const { n, b } of tabs) {
             const { root, focus } = spaces[n];
-            const show = Boolean(root) || n === current || n === free;
+            const show = listed.includes(n);
             if (show && b.hidden && drawn !== null) popIn(b);
             b.hidden = !show;
             b.lastChild.textContent = root ? nameOf(focus) : '';
             const inside = root ? leaves(root).map(nameOf).join(', ') : 'empty';
-            b.title = inside;
+            b.title = n === current ? `${inside}. Click to see every workspace (Alt O)` : inside;
             b.setAttribute('aria-label', `Workspace ${n}: ${inside}`);
             b.setAttribute('aria-current', String(n === current));
         }
@@ -347,7 +355,8 @@ const wm = (() => {
 
     // Give the keyboard to whatever in the window wants it
     function enter(id) {
-        if (terms.has(id)) terms.get(id).focus();
+        if (view.still()) view.focus();
+        else if (terms.has(id)) terms.get(id).focus();
         else if (id === 'linux' && !vmBoot.hidden) vmBoot.focus();
         else if (id === 'fakesh') input.focus({ preventScroll: true });
         else if (id === 'projects') wins.projects.querySelector('.list button').focus();
@@ -357,6 +366,7 @@ const wm = (() => {
     function focus(id, take = true) {
         const s = spaceOf(id);
         if (!s) return;
+        if (view.still()) { dive(s, id); return; }
         if (s !== current) full = false;
         current = s;
         ws().focus = id;
@@ -512,6 +522,8 @@ const wm = (() => {
     undo.addEventListener('focusout', () => { if (gone) waitUndo(); });
 
     function toSpace(n) {
+        if (view.still() && dive(n)) return;
+        view.finish();
         full = false;
         current = n;
         render();
@@ -527,6 +539,56 @@ const wm = (() => {
         s.root = without(s.root, id);
         s.focus = order[order.indexOf(id) - 1] ?? order[1] ?? null;
         place(id, n);
+    }
+
+    // ---- every workspace at once ----
+
+    const view = overview({
+        desk, wins, put,
+        render: () => render(),
+        current: () => current,
+        shown: shownSpaces,
+        names: (n) => leaves(spaces[n].root).map(nameOf),
+        box: () => { const r = desk.getBoundingClientRect(); return { x: r.x, y: r.y }; },
+        rects(n) {
+            const out = {};
+            if (spaces[n].root) measure(spaces[n].root, 0, 0, desk.clientWidth, desk.clientHeight, out, []);
+            return out;
+        },
+        go: (n, id) => { if (id) spaces[n].focus = id; dive(n); },
+        move,
+    });
+    function lookAll() {
+        if (!tiling.matches || view.still()) return;
+        snap?.end();
+        for (const el of Object.values(wins)) bodies.get(el)?.end();
+        full = false;
+        view.open();
+    }
+    function dive(n, id) {
+        if (n !== current) previous = current;
+        if (id) spaces[n].focus = id;
+        current = drawn = n;
+        if (!view.leave(n)) return false;
+        if (ws().root) enter(ws().focus); else document.activeElement?.blur();
+        return true;
+    }
+    // Drop a window on another: they trade places, or it moves in next to it
+    function move(id, n, near) {
+        const from = spaces[spaceOf(id)], to = spaces[n];
+        if (from === to) {
+            if (near) to.root = mapLeaves(to.root, (l) => (l === id ? near : l === near ? id : l));
+        } else {
+            const order = leaves(from.root);
+            from.root = without(from.root, id);
+            if (from.focus === id) from.focus = order[order.indexOf(id) - 1] ?? order[1] ?? null;
+            const all = {};
+            if (to.root) measure(to.root, 0, 0, desk.clientWidth, desk.clientHeight, all, []);
+            const [beside, r] = Object.entries(all).sort(([a, p], [b, q]) => (b === near) - (a === near) || q.w * q.h - p.w * p.h)[0] ?? [];
+            to.root = beside ? mapLeaves(to.root, (l) => (l === beside ? { dir: r.w >= r.h ? 'row' : 'col', ratio: 0.5, a: l, b: id } : l)) : id;
+            to.focus = id;
+        }
+        render();
     }
 
     function neighbour(dir) {
@@ -576,6 +638,7 @@ const wm = (() => {
         title.addEventListener('pointerdown', (e) => {
             if (e.target.closest('button') || !tiling.matches || full) return;
             e.preventDefault();
+            view.finish();
             // Another window to swap with, or a workspace to go to
             const under = (ev) => document.elementsFromPoint(ev.clientX, ev.clientY).map((n) => n.closest?.('.win, .spaces button')).find((w) => w && w !== el);
             let over = null;
@@ -601,7 +664,19 @@ const wm = (() => {
                 const far = Math.hypot(dx, dy) || 1;
                 body(w).to({ x: dx / far * 12, y: dy / far * 12, sx: 0.965, sy: 0.965 });
             };
+            const trail = []; // where the mouse has just been, to know how hard it was thrown
+            // Flicked at the edge of the screen: how fast, and which way
+            const thrown = (ev) => {
+                const last = trail.filter((p) => ev.timeStamp - p.t < 90);
+                if (!lifted || last.length < 2) return 0;
+                const time = Math.max(8, last.at(-1).t - last[0].t);
+                const vx = (last.at(-1).x - last[0].x) / time, vy = (last.at(-1).y - last[0].y) / time;
+                const end = ev.clientX + vx * 260;
+                return Math.abs(vx) > 1.1 && Math.abs(vx) > 1.3 * Math.abs(vy) && (end < 0 || end > innerWidth) ? vx : 0;
+            };
             const move = (ev) => {
+                trail.push({ x: ev.clientX, y: ev.clientY, t: ev.timeStamp });
+                if (trail.length > 40) trail.shift();
                 const dx = ev.clientX - e.clientX, dy = ev.clientY - e.clientY;
                 if (!lifted && Math.hypot(dx, dy) < 4) return;
                 if (!lifted) lift();
@@ -633,11 +708,13 @@ const wm = (() => {
                 removeEventListener('pointermove', move);
                 removeEventListener('pointerup', end);
                 removeEventListener('pointercancel', end);
-                const tab = tabs.find(({ b }) => b === over);
+                const speed = ev.type === 'pointerup' ? thrown(ev) : 0;
+                if (speed) b.v.x = speed * 1000;
+                const tab = tabs.find(({ b }) => b === over) ?? (speed ? tabs.find(({ n }) => n === current + Math.sign(speed)) : null);
                 ws().focus = id;
                 land(() => {
-                    if (ev.type !== 'pointerup' || !over) render();
-                    else if (tab) send(tab.n);
+                    if (tab && ev.type === 'pointerup') send(tab.n);
+                    else if (ev.type !== 'pointerup' || !over || speed) render();
                     else swap(id, over.dataset.win);
                 });
                 enter(id);
@@ -648,6 +725,21 @@ const wm = (() => {
         });
     }
     for (const [id, el] of Object.entries(wins)) frame(id, el);
+
+    // The window under the mouse gets the keyboard. Only when the mouse itself crosses into it:
+    // a window that moves under a mouse lying still doesn't steal anything.
+    let mouse = null;
+    addEventListener('pointermove', (e) => {
+        const was = mouse;
+        mouse = { x: e.clientX, y: e.clientY };
+        if (e.pointerType !== 'mouse' || e.buttons || !was || !tiling.matches || full || view.on() || !hints.hidden) return;
+        const id = e.target.closest?.('.win')?.dataset.win;
+        if (!id || id === ws().focus || !(id in rects) || document.querySelector('.panel:popover-open, .context:popover-open')) return;
+        if (document.elementFromPoint(was.x, was.y)?.closest('.win') === wins[id]) return;
+        ws().focus = id;
+        render();
+        enter(id);
+    });
 
     // ---- the "open anything" menu ----
 
@@ -695,6 +787,7 @@ const wm = (() => {
         const flip = (name, id, glyph, words) => ({ icon: glyph, name, words, comment: desktop.isOn(id) ? 'On' : 'Off', run: () => desktop.flip(id) });
         items.push(
             { icon: 'tune', name: 'control center', words: 'settings volume brightness notifications', comment: 'Alt A', run: () => desktop.center() },
+            { icon: 'grid_view', name: 'all workspaces', words: 'overview windows zoom', comment: 'Alt O', off: !tiling.matches, run: lookAll },
             { icon: 'wallpaper', name: 'wallpaper', words: 'theme colours colors background', comment: 'Alt W', run: () => theme.pick() },
             { icon: 'lock', name: 'lock', words: 'screen password', comment: 'Alt Esc', run: () => desktop.lock() },
             flip('night light', 'night', 'bedtime', 'dark warm blue'),
@@ -938,6 +1031,17 @@ const wm = (() => {
             else toSpace(n === current ? previous : n); // the same key again goes back
             return;
         }
+        if (view.still() && !e.metaKey && !e.ctrlKey && !document.querySelector('dialog[open], .panel:popover-open')) {
+            const dir = DIRS[e.code];
+            const plain = /^Digit([1-9])$/.exec(e.code);
+            let act = null;
+            if (dir) act = () => view.step(dir);
+            else if (e.altKey ? e.code === 'KeyO' : ['Enter', ' '].includes(e.key)) act = () => { if (!e.repeat) toSpace(view.marked()); };
+            else if (!e.altKey && plain) act = () => toSpace(Number(plain[1]));
+            else if (!e.altKey && e.key === 'Escape') act = () => toSpace(view.from());
+            if (act) { e.preventDefault(); e.stopPropagation(); act(); return; }
+            if (e.altKey && e.key !== 'Alt' && e.key !== 'Shift') toSpace(current); // then do what the key says
+        }
         if (e.altKey && !e.ctrlKey && !e.metaKey) {
             const dir = DIRS[e.code];
             let act = null;
@@ -947,6 +1051,7 @@ const wm = (() => {
             else if (theme.isOpen()) return;
             else if (dir && e.shiftKey) act = () => { const n = full ? null : neighbour(dir); if (n) swap(ws().focus, n); else if (!e.repeat) lean(dir); };
             else if (dir) act = () => { const n = neighbour(dir); if (n) focus(n); else if (!e.repeat) lean(dir); };
+            else if (e.code === 'KeyO') act = () => { if (!e.repeat) { lookAll(); peeked = e.timeStamp; } };
             else if (e.code === 'KeyC') act = desktop.calendar;
             else if (e.code === 'KeyA') act = desktop.center;
             else if (e.code === 'Escape') act = desktop.lock;
@@ -964,6 +1069,14 @@ const wm = (() => {
             const next = e.key === 'j' || e.key === 'ArrowDown' ? row.nextElementSibling : row.previousElementSibling;
             next?.querySelector('button').focus();
         }
+    }, true);
+
+    // Held rather than tapped, Alt+O is a peek: let go and you're in the one you picked
+    let peeked = 0;
+    addEventListener('keyup', (e) => {
+        if (e.code !== 'KeyO' && e.key !== 'Alt') return;
+        if (view.still() && peeked && e.timeStamp - peeked > 450) toSpace(view.marked());
+        peeked = 0;
     }, true);
 
     // Hold Alt and every key shows up on the thing it works on
@@ -1006,7 +1119,7 @@ const wm = (() => {
                 put(box.x + r.x + r.w / 2, box.y + r.y + r.h / 2, 'hint big', ...key(...names));
             }
         }
-        const rest = [['Enter', 'terminal'], ['W', 'wallpaper'], ['–', 'quieter'], ['=', 'louder'], ['Esc', 'lock']];
+        const rest = [['Enter', 'terminal'], ['O', 'all workspaces'], ['W', 'wallpaper'], ['–', 'quieter'], ['=', 'louder'], ['Esc', 'lock']];
         if (gone) rest.unshift(['Z', 'undo close']);
         put(innerWidth / 2, innerHeight - 24, 'hint rest pill', ...rest.map(([k, what]) => {
             const s = document.createElement('span');
@@ -1025,7 +1138,7 @@ const wm = (() => {
             if (e.repeat || e.ctrlKey || e.shiftKey || e.metaKey) return;
             clearTimeout(holding);
             holding = setTimeout(() => {
-                if (!tiling.matches || desktop.locked() || menu.open || theme.isOpen() || document.querySelector('.panel:popover-open, .osd:popover-open')) return;
+                if (!tiling.matches || view.on() || desktop.locked() || menu.open || theme.isOpen() || document.querySelector('.panel:popover-open, .osd:popover-open')) return;
                 drawHints();
                 hints.hidden = false;
                 document.body.classList.add('hinting');
@@ -1066,7 +1179,7 @@ const wm = (() => {
 
     document.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', () => open(b.dataset.open, b)));
     new ResizeObserver(render).observe(desk);
-    tiling.addEventListener('change', () => { full = false; render(); });
+    tiling.addEventListener('change', () => { full = false; view.finish(); render(); });
 
     function fromHash() {
         const id = { terminal: 'linux', work: 'projects', about: 'home' }[location.hash.slice(1)] ?? location.hash.slice(1);
@@ -1078,6 +1191,7 @@ const wm = (() => {
     return {
         open,
         menu: openMenu,
+        all: lookAll,
         add,
         close,
         settle,

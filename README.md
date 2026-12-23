@@ -25,6 +25,7 @@ python -m http.server # or use npx serve
 | `desk.js` | clock and calendar, control center, notifications, lock screen |
 | `404.html` | what you see when a page doesn't exist |
 | `search.js` | how the launcher finds things |
+| `overview.js` | every workspace at once |
 | `spring.js` | the bounce in everything you can grab, push or flip |
 | `sound.js` | volume and the desktop's sounds |
 | `weather.js` | the weather, from [Open-Meteo](https://open-meteo.com) |

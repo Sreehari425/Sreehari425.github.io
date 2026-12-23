@@ -191,7 +191,47 @@ const theme = (() => {
         return cache.get(id);
     }
 
-    // The new wallpaper grows out of wherever it was picked
+    // Ink dropped in water: it runs out from one point with an uneven edge, and a few drops
+    // land ahead of it. Every frame has the same number of points, so the browser can fill in between.
+    function ink(x, y) {
+        const POINTS = 56, FRAMES = 20;
+        const reach = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) * 1.36;
+        const waves = [[3, 0.1], [5, 0.07], [8, 0.045], [13, 0.03]].map(([n, size]) => ({ n, size, at: Math.random() * 7, drift: Math.random() * 3 - 1.5 }));
+        const drops = Array.from({ length: 9 }, () => ({ a: Math.random() * 7, d: 0.12 + Math.random() * 0.6, size: 12 + Math.random() * 34 }));
+        // A closed curve through the middle of each pair of points
+        const curve = (pts) => {
+            const mid = (p, q) => `${((p[0] + q[0]) / 2).toFixed(1)} ${((p[1] + q[1]) / 2).toFixed(1)}`;
+            return `M${mid(pts.at(-1), pts[0])}${pts.map((p, i) => `Q${p[0].toFixed(1)} ${p[1].toFixed(1)} ${mid(p, pts[(i + 1) % pts.length])}`).join('')}Z`;
+        };
+        const ring = (cx, cy, n, r) => Array.from({ length: n }, (_, i) => { const a = i / n * 2 * Math.PI, d = r(a); return [cx + d * Math.cos(a), cy + d * Math.sin(a)]; });
+        return Array.from({ length: FRAMES + 1 }, (_, f) => {
+            const t = f / FRAMES;
+            const front = 1 - (1 - t) ** 1.7;
+            const edge = ring(x, y, POINTS, (a) => reach * front * (1 + waves.reduce((sum, w) => sum + w.size * Math.sin(w.n * a + w.at + w.drift * t), 0)));
+            const ahead = drops.map(({ a, d, size }) => {
+                const grown = within(0, (front - d * 0.62) / 0.16, 1);
+                return ring(x + reach * d * Math.cos(a), y + reach * d * Math.sin(a), 8, () => size * Math.sqrt(grown));
+            });
+            return `path("${[edge, ...ahead].map(curve).join('')}")`;
+        });
+    }
+
+    // Chromium lets no click through to the page while ink is spreading. So a click finishes it, and
+    // then goes where it was meant to.
+    let spreading = null;
+    let missed = false;
+    addEventListener('pointerdown', (e) => {
+        missed = Boolean(spreading) && e.target === root;
+        if (missed) spreading.skipTransition();
+    }, true);
+    addEventListener('click', (e) => {
+        if (!missed || e.target !== root) return;
+        missed = false;
+        const { clientX, clientY, detail } = e;
+        document.elementFromPoint(clientX, clientY)?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX, clientY, detail }));
+    }, true);
+
+    // The new wallpaper runs out from wherever it was picked, and everything it passes takes its colours
     async function set(id, from, fresh = false) {
         const mine = ++turn;
         const next = await schemeFor(id);
@@ -199,14 +239,28 @@ const theme = (() => {
         const changed = id !== current || fresh;
         current = id;
         store.set(KEY, JSON.stringify({ id, scheme: next }));
-        paint(next);
-        if (!changed) return;
-        const el = layer(id);
+        if (!changed) { paint(next); return; }
         const { x, y } = from ?? { x: innerWidth / 2, y: innerHeight / 2 };
-        const reach = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+        const how = { duration: 1000, easing: 'linear' };
+        if (document.startViewTransition && !calm.matches && !document.hidden) {
+            // The browser holds a picture of the page as it was, and the page as it is spreads over it
+            const change = document.startViewTransition(() => {
+                root.classList.remove('themed'); // colours change at the edge of the ink, not over time
+                const el = layer(id);
+                while (el.previousSibling) el.previousSibling.remove();
+                paint(next);
+            });
+            change.ready.then(() => root.animate({ clipPath: ink(x, y) }, { ...how, pseudoElement: '::view-transition-new(root)' })).catch(() => {}); // overtaken by the next one
+            change.finished.catch(() => {}).finally(() => { if (mine === turn) root.classList.add('themed'); });
+            spreading = change;
+            await change.updateCallbackDone;
+            return;
+        }
+        paint(next);
+        const el = layer(id);
         const grow = calm.matches
             ? el.animate({ opacity: [0, 1] }, 200)
-            : el.animate({ clipPath: [`circle(0 at ${x}px ${y}px)`, `circle(${reach}px at ${x}px ${y}px)`] }, { duration: 750, easing: 'cubic-bezier(.3, 0, .2, 1)' });
+            : el.animate({ clipPath: ink(x, y) }, how);
         // finish() rather than await: covered layers go even if the tab is in the background
         grow.onfinish = () => { while (el.previousSibling) el.previousSibling.remove(); };
     }
@@ -363,8 +417,8 @@ const theme = (() => {
         if (picker.dataset.leaving) return;
         const back = before;
         before = current; // nothing to announce
-        set(back);
         leave();
+        set(back);
     });
     picker.addEventListener('click', (e) => { if (e.target === picker) leave(); });
 
