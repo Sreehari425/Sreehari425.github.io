@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kernel panic · Sreehari Anil</title>
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='28' fill='%23e5484d'/%3E%3Cpath d='M32 16v20M32 44v4' stroke='%23fff' stroke-width='7' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Martian+Mono:wdth,wght@75..112.5,200..700&display=swap" rel="stylesheet">
+  <style>
+    :root { --term-solid: rgb(0 15 26); --term-text: rgb(228 241 249); --term-accent: rgb(28 203 188); }
+    html { background: #000; }
+    body { box-sizing: border-box; min-height: 100vh; min-height: 100dvh; margin: 0; padding: clamp(1.25rem, 4vw, 3rem); background: var(--term-solid); color: var(--term-text); font: 400 clamp(.72rem, 1.6vw, .875rem)/1.75 "Martian Mono", ui-monospace, monospace; }
+    h1 { margin: 0; font: inherit; }
+    p, ul { margin: 0; padding: 0; list-style: none; }
+    .line { overflow-wrap: anywhere; }
+    .line::before { content: "[" attr(data-t) "] "; white-space: pre; opacity: .6; }
+    .bad { color: var(--term-accent); font-weight: 700; }
+    ul { padding-left: 2ch; }
+    li { display: grid; grid-template-columns: 14ch 1fr; margin: .3em 0; }
+    a { justify-self: start; padding: 0 .5ch; border-radius: 3px; background: color-mix(in srgb, var(--term-accent) 18%, transparent); color: var(--term-accent); text-decoration: none; }
+    a:hover { background: var(--term-accent); color: var(--term-solid); }
+    button { margin-top: 2rem; padding: .8rem 1.2rem; border: 0; border-radius: 10px; background: var(--term-accent); color: var(--term-solid); font: inherit; font-weight: 700; cursor: pointer; }
+    button:hover { filter: brightness(1.1); }
+    :focus-visible { outline: 3px solid var(--term-text); outline-offset: 3px; }
+    @media (prefers-reduced-motion: no-preference) {
+      main > * { animation: print 1ms calc(var(--i) * 70ms) backwards; }
+      @keyframes print { from { visibility: hidden; } }
+      /* An old monitor losing power */
+      .off body { animation: off .45s cubic-bezier(.6, 0, .4, 1) forwards; }
+      @keyframes off { 55% { transform: scale(1, .004); filter: brightness(4); } to { transform: scale(0, .004); filter: brightness(8); } }
+      .off { overflow: hidden; }
+      .off body { transform-origin: 50% 50vh; height: 100vh; overflow: hidden; }
+    }
+  </style>
+  <script>
+    // In the colours of the wallpaper you picked
+    try {
+      const { scheme } = JSON.parse(localStorage.getItem('wallpaper'));
+      for (const [k, v] of Object.entries(scheme.vars)) document.documentElement.style.setProperty(k, v);
+    } catch { /* first visit */ }
+  </script>
+</head>
+<body>
+  <main>
+    <p class="line">Command line: root=<span data-path>/this-page</span> ro quiet</p>
+    <p class="line">VFS: Cannot open root device "<span data-path>/this-page</span>": error -404</p>
+    <p class="line">Please append a correct "root=" boot option; here are the available partitions:</p>
+    <ul>
+      <li><a href="/">/</a><span>the desktop</span></li>
+      <li><a href="/#linux">/#linux</a><span>a real Linux to play with</span></li>
+      <li><a href="/#projects">/#projects</a><span>things I've made</span></li>
+      <li><a href="https://github.com/Sreehari425">github</a><span>my code</span></li>
+    </ul>
+    <h1 class="line bad">Kernel panic - not syncing: page not found</h1>
+    <p class="line">CPU: 0 PID: 1 Comm: visitor Not tainted</p>
+    <p class="line">It isn't you. This page moved, or never existed.</p>
+    <p class="line bad">---[ end Kernel panic - not syncing: page not found ]---</p>
+    <button type="button" id="reboot" autofocus>Reboot</button>
+  </main>
+  <script>
+    let path = location.pathname;
+    try { path = decodeURIComponent(path); } catch { /* leave it as it came */ }
+    if (path.length > 60) path = `${path.slice(0, 57)}...`;
+    for (const el of document.querySelectorAll('[data-path]')) el.textContent = path;
+    let t = 0.31;
+    [...document.querySelector('main').children].forEach((el, i) => el.style.setProperty('--i', i));
+    for (const el of document.querySelectorAll('.line')) {
+      t += 0.004 + Math.random() * 0.09;
+      el.dataset.t = t.toFixed(6).padStart(12);
+    }
+    document.getElementById('reboot').addEventListener('click', () => {
+      document.documentElement.classList.add('off');
+      setTimeout(() => { location.href = '/'; }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 450);
+    });
+    addEventListener('pageshow', () => document.documentElement.classList.remove('off')); // back button
+  </script>
+</body>
+</html>
