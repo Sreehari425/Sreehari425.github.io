@@ -1,0 +1,87 @@
+version = 1
+
+[[annotations]]
+path = [
+    ".gitignore",
+    "404.html",
+    "README.md",
+    "REUSE.toml",
+    "*.js",
+    "images/card.png",
+    "index.html",
+    "style.css",
+    "wallpapers/**",
+]
+SPDX-FileCopyrightText = "2025-2026 Sreehari Anil"
+SPDX-License-Identifier = "AGPL-3.0-only"
+
+[[annotations]]
+# The outlines and the typing animation come from Lucid, which made the outlines from
+# androidx's Material shapes. https://github.com/androidx/androidx
+# https://github.com/Sn3akyy1/lucid
+path = "shapes.js"
+precedence = "override"
+SPDX-FileCopyrightText = ["2026 Sn3akyy1", "The Android Open Source Project", "2026 Sreehari Anil"]
+SPDX-License-Identifier = "MIT AND Apache-2.0 AND AGPL-3.0-only"
+
+[[annotations]]
+# https://github.com/gzuidhof/coi-serviceworker
+path = "coi-serviceworker.js"
+precedence = "override"
+SPDX-FileCopyrightText = "2021 Guido Zuidhof"
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+# https://github.com/copy/v86, with its floppy drive ported from QEMU, Berkeley SoftFloat
+# and Zstandard. The notices are in v86-license.txt.
+path = ["libv86.js", "v86.wasm", "v86-license.txt"]
+precedence = "override"
+SPDX-FileCopyrightText = [
+    "2012 The v86 contributors",
+    "2003, 2007 Jocelyn Mayer",
+    "2008 Hervé Poussineau",
+    "2011-2015 The Regents of the University of California",
+    "Meta Platforms, Inc. and affiliates",
+]
+SPDX-License-Identifier = "BSD-2-Clause AND MIT AND BSD-3-Clause"
+
+[[annotations]]
+# SeaBIOS 1.16.2 and its VGA BIOS, as built by v86.
+# https://www.seabios.org
+path = "bios/**"
+precedence = "override"
+SPDX-FileCopyrightText = "The SeaBIOS Developers"
+SPDX-License-Identifier = "LGPL-3.0-only"
+
+[[annotations]]
+# https://kernel.org
+path = "vm/bzImage"
+precedence = "override"
+SPDX-FileCopyrightText = "Linus Torvalds and the Linux kernel contributors"
+SPDX-License-Identifier = "GPL-2.0-only"
+
+[[annotations]]
+# A disk with many separate programs on it: BusyBox, musl, ncurses, Vim, htop, nano and nnn,
+# and the source of Sreehari's own projects. Each one's license is in vm/licenses.tar.gz, or
+# next to it in ~/projects inside the VM.
+path = ["vm/initrd.zst", "vm/licenses.tar.gz"]
+precedence = "override"
+SPDX-FileCopyrightText = "The authors of each program, see vm/licenses.tar.gz"
+SPDX-License-Identifier = "AGPL-3.0-only AND GPL-2.0-only AND GPL-2.0-or-later AND GPL-3.0-or-later AND LGPL-2.1-only AND BSD-2-Clause AND BSD-3-Clause AND MIT AND Vim AND X11-distribute-modifications-variant"
+
+[[annotations]]
+# Helix with its tree-sitter grammars, queries, themes and Rust libraries, and NetHack with Lua.
+# Every notice is in vm/licenses.tar.gz.
+# https://helix-editor.com and https://nethack.org
+path = ["vm/files/**", "vm/fs.json"]
+precedence = "override"
+SPDX-FileCopyrightText = ["The Helix contributors", "The authors of its grammars and libraries", "Stichting Mathematisch Centrum, M. Stephenson and the NetHack DevTeam"]
+SPDX-License-Identifier = "MPL-2.0 AND MIT AND Apache-2.0 AND BSD-3-Clause AND ISC AND Zlib AND BSL-1.0 AND Unicode-3.0 AND NGPL"
+
+[[annotations]]
+# The first image, built with Buildroot: Linux, BusyBox, nano, ncurses, SYSLINUX, uClibc-ng
+# and util-linux. Each one's license is in images/licenses.tar.gz.
+path = ["images/v86-linux.iso", "images/licenses.tar.gz"]
+precedence = "override"
+SPDX-FileCopyrightText = "The authors of each program, see images/licenses.tar.gz"
+SPDX-License-Identifier = "GPL-2.0-only AND GPL-2.0-or-later AND GPL-3.0-or-later AND LGPL-2.1-or-later AND X11-distribute-modifications-variant"

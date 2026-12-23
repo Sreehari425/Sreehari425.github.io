@@ -213,6 +213,10 @@ kbd { font: 400 .75em var(--mono); }
 .log { display: grid; gap: .8rem; margin-block: 1.5rem; }
 .log div { display: grid; grid-template-columns: 9.5rem 1fr; }
 .log dt { font-weight: 700; }
+.credits h3 { margin: 1.75rem 0 0; font-size: 1.3rem; font-weight: 750; letter-spacing: -.015em; }
+.credits .log { gap: .6rem; margin-block: .8rem; }
+.credits .log div { grid-template-columns: 12.5rem 1fr; }
+@container (max-width: 480px) { .credits .log div { grid-template-columns: 1fr; gap: .15rem; } }
 
 /* How a project went, told by its own commit messages. A git log you can read: the line is the
    branch, a dot is a commit, a hollow dot is a bad day. story.js draws it the first time you see it */

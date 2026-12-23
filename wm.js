@@ -768,7 +768,7 @@ const wm = (() => {
             icon: isTerm(id) ? 'terminal' : 'web_asset',
             name: nameOf(id),
             also: el.dataset.name, // so `linux` still finds the terminal that has vim in it
-            words: id === 'projects' ? 'work code' : id === 'home' ? 'about contact me' : '',
+            words: id === 'projects' ? 'work code' : id === 'home' ? 'about contact me' : id === 'credits' ? 'licenses sources thanks open source' : '',
             comment: spaceOf(id) ? `on workspace ${spaceOf(id)}` : '',
             run: (row) => open(id, row),
         }));

@@ -17,6 +17,7 @@ const theme = (() => {
     let own = store.get(OWN);
 
     // ---- colour maths (OKLCH, so equal lightness looks equal) ----
+    // OKLab is by Björn Ottosson: https://bottosson.github.io/posts/oklab/
 
     const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
     const toLinear = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);

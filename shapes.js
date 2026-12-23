@@ -2,6 +2,8 @@
 //
 // The outlines and the way typed keys melt into dots come from Lucid, a Hyprland shell:
 // https://github.com/Sn3akyy1/lucid, MIT License, Copyright (c) 2026 Sn3akyy1
+// Lucid made the outlines from androidx's Material shapes, Copyright The Android Open Source
+// Project, Apache License 2.0 (LICENSES/Apache-2.0.txt). Here they're resampled to 72 points.
 //
 // Permission is hereby granted, free of charge, to any person obtaining a copy
 // of this software and associated documentation files (the "Software"), to deal

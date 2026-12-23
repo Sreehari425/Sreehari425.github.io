@@ -1292,7 +1292,12 @@ const desktop = (() => {
     document.addEventListener('themechange', drawTab);
     space(1);
 
-    for (const face of document.querySelectorAll('.face')) face.style.clipPath = shapes.clip('cookie9', 0.97);
+    for (const face of document.querySelectorAll('.face')) {
+        face.style.clipPath = shapes.clip('cookie9', 0.97);
+        // It comes from GitHub. Without it, there's still the shape
+        const missing = () => { face.src = 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg"/>'; face.style.background = 'var(--primary)'; };
+        if (face.complete && !face.naturalWidth) missing(); else face.addEventListener('error', missing, { once: true });
+    }
     drawNotes();
     drawShade();
 

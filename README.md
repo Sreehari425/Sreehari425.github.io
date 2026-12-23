@@ -57,21 +57,37 @@ nix build github:Sreehari425/browser-vm#web
 cp -rL --no-preserve=mode result/. vm/
 ```
 
+## License
+
+This site is free software under the [GNU Affero General Public License version 3 only](LICENSE) (`AGPL-3.0-only`). Other people's work in it keeps its own license, and [REUSE.toml](REUSE.toml) says which is which, file by file. `reuse lint` checks it.
+
+The avatar isn't in this repo. It's loaded from [my GitHub profile](https://github.com/Sreehari425), and it isn't covered by this license.
+
 ## Third-party credits & licenses
 
 This project ships the following binary assets:
 
 | Asset | Project | License |
 |---|---|---|
-| `libv86.js`, `v86.wasm` | [v86](https://github.com/copy/v86) by Fabian Hemmer | [MIT](https://github.com/copy/v86/blob/master/LICENSE) |
-| `bios/seabios.bin` | [SeaBIOS](https://www.seabios.org) | LGPL v3 |
-| `bios/vgabios.bin` | [LGPL VGA BIOS](https://www.nongnu.org/vgabios/) | LGPL v2 |
+| `libv86.js`, `v86.wasm` | [v86](https://github.com/copy/v86) by Fabian Hemmer and contributors | [BSD 2-Clause](v86-license.txt) |
+| `bios/` | [SeaBIOS](https://www.seabios.org) and its VGA BIOS | LGPL v3 |
 | `vm/bzImage` | Linux 6.12 | GPL v2 |
 | `vm/initrd.zst`, `vm/files/` | BusyBox, Vim, htop, nano, nnn, Helix, NetHack and others | see `vm/licenses.tar.gz` |
 | `shapes.js` | outlines and typing animation from [Lucid](https://github.com/Sn3akyy1/lucid) by Sn3akyy1 | [MIT](https://github.com/Sn3akyy1/lucid/blob/main/LICENSE) |
 | `coi-serviceworker.js` | [coi-serviceworker](https://github.com/gzuidhof/coi-serviceworker) by Guido Zuidhof | [MIT](https://github.com/gzuidhof/coi-serviceworker/blob/master/LICENSE) |
 
-The lock screen and control center layouts are inspired by Lucid too. Weather data is by [Open-Meteo](https://open-meteo.com), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Icons are [Material Symbols](https://fonts.google.com/icons), Apache 2.0.
+Lucid's outlines are made from [androidx](https://github.com/androidx/androidx)'s Material shapes by Google, Apache 2.0. The colour maths in `theme.js` is [OKLab](https://bottosson.github.io/posts/oklab/) by Björn Ottosson, public domain.
+
+It also loads these when you open it:
+
+| What | Project | License |
+|---|---|---|
+| the terminal | [xterm.js](https://github.com/xtermjs/xterm.js) and its fit addon | [MIT](https://github.com/xtermjs/xterm.js/blob/master/LICENSE) |
+| terminal font | [Martian Mono](https://github.com/evilmartians/mono) by Roman Shamin, Evil Martians | OFL 1.1 |
+| text font | [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk) by Bakken & Bæck, Henrik Kongsvoll | OFL 1.1 |
+| desktop font | [Google Sans Flex](https://github.com/googlefonts/googlesans-flex) by Google | OFL 1.1 |
+
+Weather data is by [Open-Meteo](https://open-meteo.com), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), and finding your city uses [GeoNames](https://www.geonames.org), also CC BY 4.0. Icons are [Material Symbols](https://fonts.google.com/icons), Apache 2.0.
 
 Source code for GPL/LGPL components:
 - Linux kernel source: https://kernel.org
@@ -102,6 +118,9 @@ The Linux image in the repo was built using the following open-source projects:
   BusyBox
     https://busybox.net
 
+  ncurses
+    https://invisible-island.net/ncurses/
+
   musl, Vim, htop, nano, nnn, Helix, NetHack
     links in /etc/sources.txt inside the VM
 
@@ -111,5 +130,12 @@ Customized and maintained by Sreehari
 
 ## inspiration
 
-[adpandey.com](https://www.adpandey.com/): an earlier version borrowed its nav bar design and general vibe.
-go check it out, it's sick.
+Ideas, not code, except for the parts of Lucid listed above:
+
+- [Hyprland](https://github.com/hyprwm/Hyprland): the tiling, the borders and the feel of the animations
+- [Lucid](https://github.com/Sn3akyy1/lucid), Hyprland dotfiles by Sn3akyy1: the lock screen and control center layouts
+- [matugen](https://github.com/InioX/matugen) and [pywal](https://github.com/dylanaraps/pywal): colours made from the wallpaper
+- [ActivSpot](https://github.com/Devvvmn/ActivSpot): notifications that come out of the bar
+- [mako](https://github.com/emersion/mako): counting repeated notifications
+- [Hyprlock-Styles](https://github.com/MrVivekRajan/Hyprlock-Styles) by MrVivekRajan and [Hyprlock-Dots](https://github.com/mahaveergurjar/Hyprlock-Dots) by mahaveergurjar: a lock screen that shows off the wallpaper
+- r/unixporn, for everything else

@@ -49,6 +49,104 @@ const PROJECTS = {
 
 const CONTRIBUTIONS_TEXT = `\nQuantumLauncher by Mrmayman\nWine by WineHQ\nrustup by the Rust project\nLito by litocpp, a build tool for C++ modules\nsonora by sonorahq\nfilthy-rich by hitblast\nwallr by programmersd21\nwaywallen by waywallen\nytm-rs by grapedjuice\n`;
 
+// The same text as /etc/sources.txt in the real Linux
+const CREDITS_TEXT = `
+CREDITS
+=======
+
+None of this would exist without other people's work. Thank you.
+
+This Linux
+----------
+  Linux 6.12     the kernel                  GPL-2.0
+                 https://kernel.org
+  BusyBox        the shell and its tools     GPL-2.0
+                 https://busybox.net
+  musl           the C library               MIT
+                 https://musl.libc.org
+  ncurses        drawing in a terminal       MIT-X11
+                 https://invisible-island.net/ncurses/
+  Vim            editor                      Vim license
+                 https://www.vim.org
+  Helix          editor                      MPL-2.0
+                 https://helix-editor.com
+  nano           editor                      GPL-3.0
+                 https://nano-editor.org
+  htop           process viewer              GPL-2.0
+                 https://htop.dev
+  nnn            file manager                BSD-2-Clause
+                 https://github.com/jarun/nnn
+  NetHack        lost afternoons             NetHack GPL
+                 https://nethack.org
+  Built into those: Lua, readline, libcap, libnl, libmagic,
+  musl-fts, mimalloc, tree-sitter grammars and about 300 Rust
+  libraries. Their notices are in the licenses file below.
+
+Running it
+----------
+  v86            a PC inside your browser    BSD-2-Clause
+                 https://github.com/copy/v86
+  SeaBIOS        its BIOS, and the one for
+                 its graphics                LGPL-3.0
+                 https://www.seabios.org
+  Nix, nixpkgs   building it, the same way
+                 every time                  LGPL-2.1, MIT
+                 https://nixos.org
+  browser-vm     by David Humphrey, what
+                 this image started from     MIT
+                 https://github.com/humphd/browser-vm
+
+The desktop around it
+---------------------
+  Lucid          by Sn3akyy1: the shapes, and
+                 the lock screen's layout    MIT
+                 https://github.com/Sn3akyy1/lucid
+  androidx       Google's Material shapes,
+                 which Lucid's are made from Apache-2.0
+                 https://github.com/androidx/androidx
+  OKLab          by Björn Ottosson, the maths
+                 behind the colours          public domain
+                 https://bottosson.github.io/posts/oklab/
+  xterm.js       every terminal window       MIT
+                 https://github.com/xtermjs/xterm.js
+  coi-serviceworker
+                 by Guido Zuidhof            MIT
+                 https://github.com/gzuidhof/coi-serviceworker
+  Open-Meteo     the weather                 CC BY 4.0
+                 https://open-meteo.com
+  GeoNames       finding your city for it    CC BY 4.0
+                 https://www.geonames.org
+  Material Symbols
+                 icons, by Google            Apache-2.0
+                 https://fonts.google.com/icons
+  Fonts          Martian Mono by Roman Shamin, Evil Martians
+                 https://github.com/evilmartians/mono
+                 Schibsted Grotesk by Bakken & Bæck,
+                 Henrik Kongsvoll
+                 https://github.com/schibsted/schibsted-grotesk
+                 Google Sans Flex by Google
+                 https://github.com/googlefonts/googlesans-flex
+                 all three                   OFL-1.1
+
+Ideas
+-----
+  Hyprland       https://github.com/hyprwm/Hyprland
+  matugen        https://github.com/InioX/matugen
+  pywal          https://github.com/dylanaraps/pywal
+  ActivSpot      https://github.com/Devvvmn/ActivSpot
+  mako           https://github.com/emersion/mako
+  Lock screens   https://github.com/MrVivekRajan/Hyprlock-Styles
+                 https://github.com/mahaveergurjar/Hyprlock-Dots
+  and everyone on r/unixporn
+
+The recipe for this image, with every source pinned:
+  https://github.com/Sreehari425/browser-vm
+Every license in full:
+  https://sreehari425.github.io/vm/licenses.tar.gz
+The website is AGPL-3.0-only:
+  https://github.com/Sreehari425/Sreehari425.github.io
+`;
+
 const ABOUT_TEXT = `\n
 hi, i'm sreehari anil . i enjoy systems programming .
 i mainly code in rust, but i know my way around other languages also :)
@@ -86,7 +184,7 @@ const PROMPT_HOST = getBrowser();
 const VFS = {
     '/': { type: 'dir', children: ['home', 'etc', 'bin', 'usr', 'var'] },
     '/home': { type: 'dir', children: [PROMPT_USER] },
-    [`/home/${PROMPT_USER}`]: { type: 'dir', children: ['aboutme.txt', 'projects', 'contributions.txt', 'contact.txt', 'homework'] },
+    [`/home/${PROMPT_USER}`]: { type: 'dir', children: ['aboutme.txt', 'projects', 'contributions.txt', 'contact.txt', 'credits.txt', 'homework'] },
     '/etc': { type: 'dir', children: ['hostname', 'os-release'] },
     '/bin': { type: 'dir', children: ['ls', 'cat', 'pwd', 'cd', 'help', 'clear', 'gui', 'uname'] },
     '/usr': { type: 'dir', children: [] },
@@ -96,6 +194,7 @@ const VFS = {
     [`/home/${PROMPT_USER}/aboutme.txt`]: { type: 'file', content: ABOUT_TEXT },
     [`/home/${PROMPT_USER}/contact.txt`]: { type: 'file', content: 'Email: sreehari7102008@gmail.com\nGitHub: https://github.com/Sreehari425\nCodeberg: https://codeberg.org/sreehari425' },
     [`/home/${PROMPT_USER}/projects`]: { type: 'dir', children: Object.keys(PROJECTS) },
+    [`/home/${PROMPT_USER}/credits.txt`]: { type: 'file', content: CREDITS_TEXT },
     [`/home/${PROMPT_USER}/contributions.txt`]: { type: 'file', content: CONTRIBUTIONS_TEXT },
     [`/home/${PROMPT_USER}/homework`]: { 
         type: 'dir', 
