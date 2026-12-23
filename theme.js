@@ -4,7 +4,7 @@
 
 const theme = (() => {
     const root = document.documentElement;
-    const WALLS = ['dusk', 'city', 'tide', 'pines', 'dunes', 'aurora'];
+    const WALLS = ['aurora', 'dusk', 'city', 'tide', 'pines', 'dunes'];
     const KEY = 'wallpaper';
     const OWN = 'wallpaper-own';
     const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -164,7 +164,7 @@ const theme = (() => {
     let current = known(saved?.id) ? saved.id : WALLS[0];
     let scheme = known(saved?.id) && saved.scheme
         ? saved.scheme
-        : { dark: false, vars: Object.fromEntries(VARS.map((v) => [v, getComputedStyle(root).getPropertyValue(v).trim()])), ansi: null };
+        : { dark: true, vars: Object.fromEntries(VARS.map((v) => [v, getComputedStyle(root).getPropertyValue(v).trim()])), ansi: null };
     let turn = 0;
 
     const src = (id) => (id === 'own' ? own : `wallpapers/${id}.svg`);
@@ -219,10 +219,11 @@ const theme = (() => {
     // Chromium lets no click through to the page while ink is spreading. So a click finishes it, and
     // then goes where it was meant to.
     let spreading = null;
+    let cut = -Infinity; // when one was last cut short
     let missed = false;
     addEventListener('pointerdown', (e) => {
         missed = Boolean(spreading) && e.target === root;
-        if (missed) spreading.skipTransition();
+        if (missed) { cut = performance.now(); spreading.skipTransition(); }
     }, true);
     addEventListener('click', (e) => {
         if (!missed || e.target !== root) return;
@@ -235,6 +236,7 @@ const theme = (() => {
     async function set(id, from, fresh = false) {
         const mine = ++turn;
         const next = await schemeFor(id);
+        await spreading?.updateCallbackDone;
         if (mine !== turn) return;
         const changed = id !== current || fresh;
         current = id;
@@ -242,7 +244,9 @@ const theme = (() => {
         if (!changed) { paint(next); return; }
         const { x, y } = from ?? { x: innerWidth / 2, y: innerHeight / 2 };
         const how = { duration: 1000, easing: 'linear' };
-        if (document.startViewTransition && !calm.matches && !document.hidden) {
+        // Cutting one of these short and starting another can crash Chromium (158). So while one is
+        // spreading, or was just cut short, the next wallpaper does it the simpler way, further down.
+        if (document.startViewTransition && !spreading && performance.now() - cut > 1000 && !calm.matches && !document.hidden) {
             // The browser holds a picture of the page as it was, and the page as it is spreads over it
             const change = document.startViewTransition(() => {
                 root.classList.remove('themed'); // colours change at the edge of the ink, not over time
@@ -251,8 +255,11 @@ const theme = (() => {
                 paint(next);
             });
             change.ready.then(() => root.animate({ clipPath: ink(x, y) }, { ...how, pseudoElement: '::view-transition-new(root)' })).catch(() => {}); // overtaken by the next one
-            change.finished.catch(() => {}).finally(() => { if (mine === turn) root.classList.add('themed'); });
             spreading = change;
+            change.finished.catch(() => {}).finally(() => {
+                spreading = null;
+                root.classList.add('themed');
+            });
             await change.updateCallbackDone;
             return;
         }
@@ -369,8 +376,9 @@ const theme = (() => {
             else { pic.className = 'add'; pic.textContent = '+'; }
             b.append(pic);
             b.addEventListener('click', (e) => {
+                if (picker.dataset.leaving) return;
                 if (id === 'own' && (!own || current === 'own')) { file.click(); return; }
-                if (id === current) { leave(); return; }
+                if (b.getAttribute('aria-current') === 'true') { leave(); return; }
                 choose(b, e.detail ? { x: e.clientX, y: e.clientY } : undefined);
             });
             return b;

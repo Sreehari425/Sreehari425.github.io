@@ -15,21 +15,22 @@
 @property --term-accent { syntax: "<color>"; inherits: true; initial-value: #fff; }
 
 @property --angle { syntax: "<angle>"; inherits: false; initial-value: 45deg; }
+@property --told { syntax: "<number>"; inherits: true; initial-value: 1; }
 
 :root {
-  color-scheme: light;
-  --surface: rgb(251 249 254 / 76%);
-  --solid: rgb(251 249 254);
-  --raise: rgb(238 227 249);
-  --text: rgb(40 20 56);
-  --primary: rgb(105 42 150);
-  --on-primary: rgb(255 255 255);
-  --accent: rgb(254 137 90);
-  --on-accent: rgb(28 15 39);
-  --term: rgb(38 18 54 / 82%);
-  --term-solid: rgb(38 18 54);
-  --term-text: rgb(242 236 248);
-  --term-accent: rgb(253 154 115);
+  color-scheme: dark; /* these are the colours of the first wallpaper, aurora, until theme.js has made its own */
+  --surface: rgb(5 29 42 / 70%);
+  --solid: rgb(5 29 42 / 100%);
+  --raise: rgb(20 58 78 / 100%);
+  --text: rgb(228 241 249 / 100%);
+  --primary: rgb(109 201 253 / 100%);
+  --on-primary: rgb(0 25 39 / 100%);
+  --accent: rgb(21 211 195 / 100%);
+  --on-accent: rgb(0 25 39 / 100%);
+  --term: rgb(0 15 26 / 70%);
+  --term-solid: rgb(0 15 26 / 100%);
+  --term-text: rgb(228 241 249 / 100%);
+  --term-accent: rgb(28 203 188 / 100%);
   --bar: 54px;
   --gap: 14px;
   --round: 12px;
@@ -213,10 +214,36 @@ kbd { font: 400 .75em var(--mono); }
 .log div { display: grid; grid-template-columns: 9.5rem 1fr; }
 .log dt { font-weight: 700; }
 
+/* How a project went, told by its own commit messages. A git log you can read: the line is the
+   branch, a dot is a commit, a hollow dot is a bad day. story.js draws it the first time you see it */
+.story { margin-top: 2.25rem; }
+.story h3 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .75rem; margin: 0 0 1rem; font-size: 1.3rem; font-weight: 750; letter-spacing: -.015em; }
+.story h3 span { font: 400 .875rem/1.4 var(--ui); letter-spacing: 0; }
+.story ol { position: relative; margin: 0; padding: 0; list-style: none; }
+.story ol::before { content: ""; position: absolute; top: .8em; bottom: calc(100% - var(--end, 100%)); left: 6px; width: 2px; border-radius: 1px; background: var(--primary); transform-origin: top; scale: 1 var(--told, 1); }
+.story li { position: relative; padding: 0 0 1rem 1.9rem; }
+.story li:last-child { padding-bottom: 0; }
+.story li::before { content: ""; position: absolute; top: .4em; left: 0; width: 14px; height: 14px; border: 3px solid var(--primary); border-radius: 50%; background: var(--primary); }
+.story li.broken::before { background: var(--solid); border-color: var(--accent); }
+.story a { display: inline; padding: .1em .3em; margin-left: -.3em; border-radius: 5px; background: none; font: 500 .8125rem/1.6 var(--mono); white-space: normal; overflow-wrap: anywhere; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.story a::after { content: none; }
+.story a:hover { background: var(--primary); }
+.pad .story p { margin: .1rem 0 0; font-size: .9375rem; line-height: 1.45; }
+.pad .story .why { margin: -.4rem 0 1.2rem; font-size: 1.0625rem; }
+.story time { margin-left: .35em; font: 400 .8125rem/1 var(--ui); white-space: nowrap; opacity: .8; }
+.story.untold li { opacity: 0; }
+.story.untold ol { --told: 0; }
+.also, .cue { margin-left: .4rem; padding: .65rem 1.1rem; border-radius: 1.4rem; }
+.cue { transition: scale .25s var(--ease), opacity .3s, visibility .3s; }
+.cue.done { opacity: 0; visibility: hidden; }
+
 .saeos { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 2.5rem; container-type: normal; }
 .saeos > div:first-child { container-type: inline-size; }
 .saeos h2 { font-size: clamp(2.2rem, 30cqi, 6.5rem); }
-.stack { display: grid; grid-template-rows: repeat(4, minmax(64px, 1fr)) minmax(120px, 2.4fr); gap: 6px; min-height: 100%; }
+.stack { display: grid; grid-template-rows: repeat(4, minmax(64px, 1fr)) minmax(120px, 2.4fr); gap: 6px; }
+/* The blocks fill the window and stay there while the story scrolls by */
+.wm .win[data-win="saeos"] { container-type: size; }
+.wm .stack { --pad: clamp(1.25rem, 3vw, 2.25rem); position: sticky; top: 0; align-self: start; height: max(400px, calc(100cqh - 30px - 2 * var(--pad))); }
 .stack a::after { content: none; }
 .stack a { white-space: normal; font-weight: inherit; display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; padding: .9rem 1.1rem; border-radius: 6px; background: var(--raise); color: var(--text); text-decoration: none; }
 .stack b { font-size: 1.25rem; }
@@ -316,11 +343,14 @@ kbd { font: 400 .75em var(--mono); }
 .calendar-top button { display: grid; place-content: center; }
 .calendar button { height: 34px; min-width: 38px; padding: 0; border: 0; border-radius: 17px; background: none; }
 .calendar button:hover { background: var(--raise); }
-#month-now { flex: 1; font-weight: 700; }
+#month-now { flex: 1; overflow: hidden; font-weight: 700; }
+#month-now span { grid-area: 1 / 1; white-space: nowrap; }
 .calendar table { position: relative; border-spacing: 0; }
 .calendar th, .calendar td { width: 38px; height: 34px; padding: 0; text-align: center; font-weight: 400; }
 .calendar th { color: var(--primary); }
 .calendar td button { display: block; width: 38px; }
+/* A month on its way out. The panel's own edge is what hides it */
+.calendar tbody.past { position: absolute; top: 34px; left: 0; display: table; pointer-events: none; }
 .calendar [aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--primary); }
 .calendar [aria-current], .calendar button[aria-current]:hover { background: var(--primary); color: var(--on-primary); font-weight: 700; }
 /* Today is already filled in, so its ring sits inside the fill */
@@ -642,7 +672,7 @@ kbd { font: 400 .75em var(--mono); }
   .undo { bottom: calc(60px + env(safe-area-inset-bottom)); }
   .undo kbd { display: none; }
   .saeos { display: block; }
-  .stack { min-height: 0; margin-top: 2rem; }
+  .wm .stack { position: static; height: auto; margin-top: 2rem; }
   .list button { grid-template-columns: 1fr; padding: 1rem 1.25rem; }
   .log div { grid-template-columns: 1fr; }
 

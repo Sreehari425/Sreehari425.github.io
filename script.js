@@ -47,7 +47,7 @@ const PROJECTS = {
     'this-website': '\na portfolio that got out of hand.\nstarted as a fake terminal. ended up with a real linux kernel.\nvanilla JS, v86, and a custom linux image built with nix.\nLink: https://github.com/Sreehari425/Sreehari425.github.io\n'
 };
 
-const CONTRIBUTIONS_TEXT = `\nQuantumLauncher by mrmayman\nWine by WineHQ\n`;
+const CONTRIBUTIONS_TEXT = `\nQuantumLauncher by Mrmayman\nWine by WineHQ\nrustup by the Rust project\nLito by litocpp, a build tool for C++ modules\nsonora by sonorahq\nfilthy-rich by hitblast\nwallr by programmersd21\nwaywallen by waywallen\nytm-rs by grapedjuice\n`;
 
 const ABOUT_TEXT = `\n
 hi, i'm sreehari anil . i enjoy systems programming .

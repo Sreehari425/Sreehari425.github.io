@@ -186,6 +186,8 @@ const desktop = (() => {
     const weeks = $('calendar-weeks');
     let month = new Date(); // any day in the month on show
     let picked = null;      // the day you clicked, as a date string
+    const title = document.createElement('span');
+    $('month-now').append(title);
 
     // Weeks start on a different day depending on where you are. Not every browser will say.
     const locale = new Intl.Locale(navigator.language).maximize();
@@ -195,7 +197,7 @@ const desktop = (() => {
 
     function drawMonth() {
         const y = month.getFullYear(), m = month.getMonth();
-        $('month-now').textContent = month.toLocaleDateString([], { month: 'long', year: 'numeric' });
+        title.textContent = month.toLocaleDateString([], { month: 'long', year: 'numeric' });
         const blanks = (new Date(y, m, 1).getDay() - firstDay + 7) % 7;
         const last = new Date(y, m + 1, 0).getDate();
         const today = new Date().toDateString();
@@ -226,10 +228,57 @@ const desktop = (() => {
         picked = day === picked ? null : day;
         for (const b of weeks.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.date === picked));
     });
+    // Months lie side by side on a strip, and a spring pulls the strip along. The one on show is
+    // always the real one; the ones it leaves behind are copies, gone once the strip stops.
+    let page = 0;
+    let past = []; // { page, weeks, title }
+    let width = 0;
+    const strip = spring({ at: 0 }, ({ at }) => {
+        for (const p of [{ page, weeks, title }, ...past]) {
+            const off = p.page - at;
+            p.weeks.style.translate = off ? `${off * width}px` : '';
+            p.title.style.translate = off ? `${off * 60}px` : '';
+            p.title.style.opacity = off ? Math.max(0, 1 - Math.abs(off) * 2.2) : '';
+        }
+    }, { at: [210, 23, 0.001] }, () => leave(() => true));
+    function leave(gone) {
+        past = past.filter((p) => {
+            if (!gone(p)) return true;
+            p.weeks.remove();
+            p.title.remove();
+            return false;
+        });
+    }
+    function copy(el) {
+        const c = el.cloneNode(true);
+        c.removeAttribute('id');
+        c.classList.add('past');
+        c.setAttribute('aria-hidden', 'true');
+        c.inert = true;
+        el.after(c);
+        return c;
+    }
     function turnMonth(by) {
         if (weeks.contains(document.activeElement)) calendar.focus(); // that day is about to go
-        month = by ? new Date(month.getFullYear(), month.getMonth() + by, 1) : new Date();
+        const was = month;
+        month = by ? new Date(was.getFullYear(), was.getMonth() + by, 1) : new Date();
+        // However far away today is, it's one slide
+        const way = Math.sign((month.getFullYear() - was.getFullYear()) * 12 + month.getMonth() - was.getMonth());
+        if (way) {
+            width = calendar.offsetWidth;
+            past.push({ page, weeks: copy(weeks), title: copy(title) });
+            page += way;
+            leave((p) => p.page === page); // turned back before it was gone
+        }
         drawMonth();
+        if (way) strip.to({ at: page });
+    }
+    function openMonth() {
+        picked = null;
+        month = new Date();
+        drawMonth();
+        strip.set({ at: page });
+        leave(() => true);
     }
     for (let d = 0; d < 7; d++) {
         const th = document.createElement('th');
@@ -246,7 +295,7 @@ const desktop = (() => {
         const by = { ArrowLeft: -1, ArrowRight: 1, h: -1, l: 1 }[e.key];
         if (by && !e.altKey && !e.ctrlKey && !e.metaKey) { e.preventDefault(); turnMonth(by); }
     });
-    panel(calendar, clock, () => { picked = null; turnMonth(0); });
+    panel(calendar, clock, openMonth);
 
     // ---- Linux, wherever it's shown ----
 

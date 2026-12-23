@@ -16,7 +16,7 @@
   <meta property="og:image:alt" content="Sreehari Anil’s site: a window with the name on the left, a Linux terminal running fetch on the right.">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" id="tab-icon" href="data:,">
-  <meta name="theme-color" content="#d9c7e8">
+  <meta name="theme-color" content="#051d2a">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Martian+Mono:wdth,wght@75..112.5,200..700&family=Schibsted+Grotesk:wght@400..800&display=swap" rel="stylesheet">
@@ -61,7 +61,7 @@
       <div class="pad home">
         <h1>Sreehari Anil</h1>
         <p class="big">I take systems apart and rebuild a smaller, stranger version.</p>
-        <p>I’m an engineering student in India. I write mostly Rust, plus C, x86-64 assembly and JavaScript, and I’ve contributed to QuantumLauncher and Wine.</p>
+        <p>I’m an engineering student in India. I write mostly Rust, plus C and x86-64 assembly.</p>
         <p>The <button class="link" type="button" data-open="linux">linux</button> window is a real kernel running in your browser, not a recording. Go on, type something.</p>
         <p>My code is on <a target="_blank" rel="noopener" href="https://github.com/Sreehari425">GitHub</a> and <a target="_blank" rel="noopener" href="https://codeberg.org/sreehari425">Codeberg</a>.</p>
         <dl class="keys">
@@ -112,8 +112,22 @@
           <p class="big">A Unix-like operating system for x86-64, written from scratch in Rust.</p>
           <p>It boots on BIOS and UEFI and runs in QEMU. It outgrew one repository, so every block here is its own. Pick one to read the code.</p>
           <p>With Nix, you can try it in one line:</p>
-          <pre class="cmd">nix run github:sae-os/saeos</pre>
-          <p><a class="act" target="_blank" rel="noopener" href="https://github.com/sae-os">All saeos repositories</a></p>
+          <pre class="cmd">nix run github:sae-os/distribution</pre>
+          <p><a class="act" target="_blank" rel="noopener" href="https://saeos.dev">saeos.dev</a> <a class="also" target="_blank" rel="noopener" href="https://github.com/sae-os">All repositories</a> <button type="button" class="chip cue">How it went</button></p>
+          <div class="story">
+            <h3>How it went <span>real commits, typos included</span></h3>
+            <p class="why">I was bored, and YouTube showed me someone building an operating system. Could I write everything myself, from the kernel all the way up to user space?</p>
+            <ol>
+              <li class="broken"><a target="_blank" rel="noopener" href="https://github.com/Sreehari425/idk-os/commit/9171093">dev: i frogot to commit</a><p>The first try, vibe-coded at 3am. It doesn’t even compile any more. <time datetime="2026-03-20T10:38:07+05:30">20 Mar 2026</time></p></li>
+              <li><a target="_blank" rel="noopener" href="https://github.com/sae-os/saeos/commit/213f4be">dev: some how works idk how</a><p>Started over, to actually learn it. It boots into Rust and says hello. <time datetime="2026-08-19T21:34:55+05:30">19 Aug 2026</time></p></li>
+              <li><a target="_blank" rel="noopener" href="https://github.com/sae-os/saeos/commit/3b030d6">dev: IT WORKS</a><p>Page tables. The kernel decides what memory is now. <time datetime="2026-08-24T14:32:36+05:30">24 Aug 2026</time></p></li>
+              <li class="broken"><a target="_blank" rel="noopener" href="https://github.com/sae-os/saeos/commit/065ede9">dev: it dosent work -_-</a><p>Four hours later. <time datetime="2026-08-24T18:22:54+05:30">24 Aug 2026</time></p></li>
+              <li><a target="_blank" rel="noopener" href="https://github.com/sae-os/saeos/commit/ae496d3">IT FINALY WORKSSSSSSSSSSSSSSSSS</a><p>The next afternoon. <time datetime="2026-08-25T15:48:28+05:30">25 Aug 2026</time></p></li>
+              <li><a target="_blank" rel="noopener" href="https://github.com/sae-os/saeos/commit/b5fc699">feat(user): /sbin/init, /bin/sh, and coreutils boot to a userspace shell</a><p>A shell of its own, running outside the kernel. <time datetime="2026-10-25T21:13:54+05:30">25 Oct 2026</time></p></li>
+              <li><a target="_blank" rel="noopener" href="https://github.com/sae-os/saeos/commit/3d52a46">feat(badapple): play Bad Applegit add . on /dev/fb0 in step with /dev/dsp</a><p>Of course it plays Bad Apple. With sound, and with a stray <code>git add .</code> in the message. <time datetime="2026-10-27T00:02:12+05:30">27 Oct 2026</time></p></li>
+              <li><a target="_blank" rel="noopener" href="https://github.com/sae-os/saeos/commit/225e905">feat(desktop): bring unprivileged Sway and foot to SaeOS with native multi-user graphical sessions</a><p>Four months in, it runs a real tiling desktop. <time datetime="2026-12-15T14:53:25+05:30">15 Dec 2026</time></p></li>
+            </ol>
+          </div>
         </div>
         <div class="stack">
           <a target="_blank" rel="noopener" href="https://github.com/sae-os/ports"><b>ports</b><span>third-party software</span></a>
@@ -132,7 +146,16 @@
         <p>Works on Linux, macOS and Windows, finds Flatpak Discord by itself, and runs with tokio, async-std, smol or no async at all.</p>
         <pre class="cmd">cargo add presenceforge</pre>
         <p>Rust, MIT or Apache-2.0</p>
-        <p><a class="act" target="_blank" rel="noopener" href="https://github.com/Sreehari425/presenceforge">Read the code</a></p>
+        <p><a class="act" target="_blank" rel="noopener" href="https://github.com/Sreehari425/presenceforge">Read the code</a> <button type="button" class="chip cue">How it went</button></p>
+        <div class="story">
+          <h3>How it went <span>real commits, typos included</span></h3>
+          <ol>
+            <li><a target="_blank" rel="noopener" href="https://github.com/Sreehari425/presenceforge/commit/a3b7c16">feat: Initial implementation of PresenceForge Discord RPC client</a><p>Skip the SDK, talk to Discord’s socket directly. <time datetime="2025-10-01T13:04:56+05:30">1 Oct 2025</time></p></li>
+            <li class="broken"><a target="_blank" rel="noopener" href="https://github.com/Sreehari425/presenceforge/commit/67b29d5">dev: rewrote using async fs -_-</a><p>Day two. Async on Windows pipes. <time datetime="2025-10-02T15:50:38+05:30">2 Oct 2025</time></p></li>
+            <li><a target="_blank" rel="noopener" href="https://github.com/Sreehari425/presenceforge/commit/2cfa735">docs : added an RPC guide :)</a><p>Wrote down how the protocol works, so you don’t have to dig it up too. <time datetime="2025-10-04T17:15:27+05:30">4 Oct 2025</time></p></li>
+            <li><a target="_blank" rel="noopener" href="https://github.com/Sreehari425/presenceforge/commit/f1f6621">chore: bump the version to 0.1.0 and update the docs</a><p>0.1.0, three weeks in. <time datetime="2025-10-24T21:19:29+05:30">24 Oct 2025</time></p></li>
+          </ol>
+        </div>
       </div>
     </section>
 
@@ -143,7 +166,16 @@
         <p>GStreamer decodes, wgpu draws, and frames reach the GPU without a CPU-side copy. Works on Hyprland, Sway, niri and anything else with layer-shell.</p>
         <pre class="cmd">q6w --file wallpaper.mp4</pre>
         <p>Rust, AGPL-3.0</p>
-        <p><a class="act" target="_blank" rel="noopener" href="https://github.com/Sreehari425/q6w">Read the code</a></p>
+        <p><a class="act" target="_blank" rel="noopener" href="https://github.com/Sreehari425/q6w">Read the code</a> <button type="button" class="chip cue">How it went</button></p>
+        <div class="story">
+          <h3>How it went <span>real commits, typos included</span></h3>
+          <ol>
+            <li><a target="_blank" rel="noopener" href="https://github.com/Sreehari425/q6w/commit/c171a83">it works</a><p>The first commit, at 3:13 in the morning. <time datetime="2026-02-25T03:13:16+05:30">25 Feb 2026</time></p></li>
+            <li class="broken"><a target="_blank" rel="noopener" href="https://github.com/Sreehari425/q6w/commit/24391a2">chore: removed log files(i frogot to delete them)</a><p>Two minutes later. <time datetime="2026-02-25T03:15:02+05:30">25 Feb 2026</time></p></li>
+            <li><a target="_blank" rel="noopener" href="https://github.com/Sreehari425/q6w/commit/da3dbf9">dev: added audio suppot</a><p>The full description: “idc it works”. <time datetime="2026-02-25T21:37:24+05:30">25 Feb 2026</time></p></li>
+            <li><a target="_blank" rel="noopener" href="https://github.com/Sreehari425/q6w/commit/f2b276f">dev: fixed pause on window bug</a><p>Two months on. The fix was one line. <time datetime="2026-04-18T22:02:36+05:30">18 Apr 2026</time></p></li>
+          </ol>
+        </div>
       </div>
     </section>
 
@@ -153,7 +185,15 @@
         <p class="big">Ping pong, with the ball and collisions in x86-64 assembly.</p>
         <p>C and SDL2 handle the window, the input and the drawing. I wanted to see if I could mix the two and get a game out of it. I could.</p>
         <p>C and assembly, GPL-3.0</p>
-        <p><a class="act" target="_blank" rel="noopener" href="https://github.com/Sreehari425/ping-pong">Read the code</a></p>
+        <p><a class="act" target="_blank" rel="noopener" href="https://github.com/Sreehari425/ping-pong">Read the code</a> <button type="button" class="chip cue">How it went</button></p>
+        <div class="story">
+          <h3>How it went <span>real commits, typos included</span></h3>
+          <ol>
+            <li><a target="_blank" rel="noopener" href="https://github.com/Sreehari425/ping-pong/commit/596e159">dev: intial impl of ping pong</a><p>The whole game in one commit, 128 lines of it assembly. <time datetime="2025-08-03T11:55:33+05:30">3 Aug 2025</time></p></li>
+            <li><a target="_blank" rel="noopener" href="https://github.com/Sreehari425/ping-pong/commit/cbc4fd8">chore: added license and readme</a><p>Seven minutes later. <time datetime="2025-08-03T12:02:07+05:30">3 Aug 2025</time></p></li>
+            <li><a target="_blank" rel="noopener" href="https://github.com/Sreehari425/ping-pong/commit/8c1381e">Update README.md</a><p>Done by lunch. No commits since. <time datetime="2025-08-03T12:44:09+05:30">3 Aug 2025</time></p></li>
+          </ol>
+        </div>
       </div>
     </section>
 
@@ -339,5 +379,6 @@
   <script src="desk.js"></script>
   <script src="weather.js"></script>
   <script src="wm.js"></script>
+  <script src="story.js"></script>
 </body>
 </html>
