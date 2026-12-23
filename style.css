@@ -82,7 +82,7 @@ a:hover::after { translate: .12em -.12em; }
 .face { display: block; flex-shrink: 0; object-fit: cover; }
 .bar .me { width: 38px; height: 38px; padding: 0; border-radius: 50%; }
 .bar .me { display: grid; place-content: center; background: var(--surface); backdrop-filter: var(--blur); box-shadow: var(--shadow); }
-#logo { width: 25px; height: 25px; background: var(--primary); transition: clip-path .6s var(--ease), rotate .6s var(--ease), scale .3s var(--ease); }
+.logo { width: 25px; height: 25px; background: var(--primary); transition: clip-path .6s var(--ease), rotate .6s var(--ease), scale .3s var(--ease); }
 .bar .me:hover { background: var(--solid); }
 .me:hover #logo { scale: 1.12; background: var(--accent); }
 .me:active #logo { scale: .85; }
@@ -109,6 +109,11 @@ a:hover::after { translate: .12em -.12em; }
 .bar button:hover { background: var(--raise); }
 .spaces button.drop { background: var(--accent); color: var(--on-accent); }
 .bar [aria-current="true"], .bar button[aria-current="true"]:hover { background: var(--primary); color: var(--on-primary); }
+.bar .spaces [aria-current="true"], .bar .spaces button[aria-current="true"]:hover { background: none; }
+.spaces { position: relative; }
+.spaces button { position: relative; }
+.spaces.moving button { transition: padding .35s var(--ease), color .2s; }
+.blob { position: absolute; top: 4px; left: 0; height: 26px; border-radius: 13px; background: var(--primary); pointer-events: none; }
 .bar a { color: inherit; }
 .tasks { display: none; }
 
@@ -129,7 +134,7 @@ a:hover::after { translate: .12em -.12em; }
 .wm .win.focused { box-shadow: 0 8px 30px rgb(0 0 0 / 34%), 0 0 22px color-mix(in srgb, var(--primary) 45%, transparent); }
 /* Unfocused windows sit under a thin shade. theme.js allows for it when it picks colours. */
 .wm .win::before { content: ""; position: absolute; inset: 0; z-index: 3; border-radius: inherit; background: rgb(0 0 0 / 10%); pointer-events: none; }
-.wm .win.focused::before, .menu::before, .surface::before {
+.wm .win.focused::before, .flyer-skin::before, .surface::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -143,7 +148,9 @@ a:hover::after { translate: .12em -.12em; }
 @keyframes border-turn { from { --angle: -180deg; } }
 .ghost { pointer-events: none; }
 .wm .win.dark { background: var(--term); color: var(--term-text); }
-.win.dragging { opacity: .7; }
+.wm .win.landing { z-index: 5; }
+.wm .win.dragging { z-index: 6; opacity: .92; box-shadow: 0 24px 60px rgb(0 0 0 / 45%); cursor: grabbing; }
+.wm .win.dragging .title { cursor: grabbing; }
 .win.drop::after { content: ""; position: absolute; inset: 0; background: color-mix(in srgb, var(--accent) 45%, transparent); }
 
 .title { display: flex; flex-shrink: 0; align-items: center; height: 30px; padding-left: .75rem; font: 400 .8125rem/1 var(--ui); cursor: grab; user-select: none; touch-action: none; }
@@ -328,8 +335,7 @@ kbd { font: 400 .75em var(--mono); }
 /* Two tracks with the handle in the gap between them. The real range input sits on top, invisible:
    its thumb is 20px wide, so the handle's centre runs from 10px to 10px from the end. */
 @property --at { syntax: "<number>"; inherits: true; initial-value: 1; }
-.slider { position: relative; height: 44px; --x: calc(10px + var(--at) * (100% - 20px)); transition: --at .3s cubic-bezier(.2, .8, .2, 1); }
-.slider.drag { transition: none; }
+.slider { position: relative; height: 44px; --x: calc(10px + var(--at) * (100% - 20px)); }
 .slider::before, .slider::after { content: ""; position: absolute; inset: 3px 0; }
 .slider::before { right: calc(100% - var(--x) + 7px); border-radius: 13px 4px 4px 13px; background: var(--primary); }
 .slider::after { left: calc(var(--x) + 7px); border-radius: 4px 13px 13px 4px; background: var(--raise); }
@@ -342,8 +348,7 @@ kbd { font: 400 .75em var(--mono); }
 .slider button:hover { background: color-mix(in srgb, currentColor 15%, transparent); }
 /* No room left on the filled side, so the icon hops over the handle */
 .slider.low > :last-child { translate: 26px -50%; color: var(--text); }
-.slider .grip { position: absolute; top: 0; bottom: 0; left: var(--x); width: 4px; margin-left: -2px; border-radius: 2px; background: var(--primary); transition: scale .2s var(--ease); }
-.slider:has(input:active) .grip { scale: .5 1; }
+.slider .grip { position: absolute; top: 0; bottom: 0; left: var(--x); width: 4px; margin-left: -2px; border-radius: 2px; background: var(--primary); }
 .slider:has(input:focus-visible) .grip { outline: 3px solid var(--accent); outline-offset: 1px; }
 
 /* What the volume and brightness keys show */
@@ -374,7 +379,7 @@ kbd { font: 400 .75em var(--mono); }
 .rounds [aria-pressed="true"] .ms { border-radius: 14px; background-color: var(--primary); color: var(--on-primary); }
 .rounds button:hover .ms, .tiles button:hover { --tint: 10%; }
 .rounds .ms, .tiles button { background-image: linear-gradient(color-mix(in srgb, currentColor var(--tint, 0%), transparent) 0 0); transition: border-radius .3s var(--ease), scale .25s var(--ease); }
-.rounds button:active .ms, .tiles button:active { --tint: 16%; scale: .94; border-radius: 14px; }
+.rounds button:active .ms, .tiles button:active { --tint: 16%; border-radius: 14px; }
 .rounds button:disabled { opacity: .5; }
 .card { padding: .8rem .9rem; border-radius: 18px; background: var(--raise); }
 .card b { font-weight: 600; }
@@ -520,17 +525,37 @@ kbd { font: 400 .75em var(--mono); }
 .context kbd { margin-left: auto; padding-left: 1.5rem; font: inherit; font-size: .75rem; opacity: .75; }
 .context hr { height: 1px; margin: 5px 10px; border: 0; background: var(--raise); }
 
-.menu { width: min(26rem, 92vw); margin-top: 16vh; padding: 3px; border: 0; box-shadow: var(--shadow); border-radius: var(--round); background: var(--surface); backdrop-filter: var(--blur); color: var(--text); font: 400 .9375rem/1.1 var(--ui); }
-.menu::backdrop { background: rgb(0 0 0 / 30%); }
-.menu input { width: 100%; padding: 1rem; border: 0; border-bottom: 2px solid var(--raise); outline: 0; background: none; }
-.menu input::placeholder { color: var(--text); opacity: .75; }
-.menu ul { max-height: 50vh; overflow-y: auto; }
-.menu li button, .menu .none { width: 100%; padding: .8rem 1rem; border: 0; background: none; text-align: left; }
-.menu li button { display: flex; justify-content: space-between; align-items: baseline; gap: 1.5rem; }
-.menu small { font-size: .75rem; opacity: .8; text-align: right; }
-.menu li button:disabled { opacity: .6; }
-.menu li button:enabled:hover { background: var(--raise); }
-.menu li button:focus-visible { outline: 0; background: var(--primary); color: var(--on-primary); }
+/* The launcher. .flyer is the button from the bar on its travels, and the box you see behind the results. */
+.menu { width: min(30rem, 92vw); max-height: none; margin-top: 18vh; padding: 0; border: 0; overflow: visible; background: none; color: var(--text); font: 400 .9375rem/1.1 var(--ui); }
+.menu::backdrop { background: none; }
+.menu-body { position: relative; z-index: 21; font: 400 .9375rem/1.1 var(--ui); color: var(--text); }
+.menu-body input { display: block; width: 100%; height: 58px; padding: 0 1.2rem 0 58px; border: 0; outline: 0; background: none; font-size: 1.0625rem; }
+.menu-body input::placeholder { color: var(--text); opacity: .7; }
+.menu-body ul { position: relative; max-height: min(50vh, 23rem); margin: 0 3px; padding: 2px 5px 6px; overflow-y: auto; scrollbar-width: thin; }
+.menu-body ul::before { content: ""; position: absolute; top: 0; left: 5px; right: 5px; height: var(--tall, 0px); translate: 0 var(--top, 0px); border-radius: 14px; background: var(--primary); }
+.menu-body ul.nothing::before { display: none; }
+.menu-body li button, .menu-body .none { width: 100%; padding: .7rem .9rem; border: 0; background: none; text-align: left; }
+.menu-body .none { padding-left: 53px; }
+.menu-body li button { position: relative; display: flex; align-items: center; gap: .8rem; min-height: 44px; border-radius: 14px; }
+.menu-body li .ms { flex-shrink: 0; color: var(--primary); }
+.menu-body li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.4; }
+.menu-body mark { background: none; color: inherit; font-weight: 750; text-decoration: underline 2px; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, currentColor 50%, transparent); }
+.menu-body small { flex-shrink: 0; margin-left: auto; font-size: .75rem; opacity: .8; }
+.menu-body li button:disabled { opacity: .6; }
+.menu-body li button:enabled:hover { background: var(--raise); }
+.menu-body li button:focus-visible { outline: 0; }
+.menu-body li button.picked, .menu-body li button.picked:enabled:hover { background: none; }
+.menu-body li button.picked, .menu-body li button.picked .ms { color: var(--on-primary); }
+.flyer { position: fixed; inset: 0; z-index: 20; display: none; pointer-events: none; }
+.flyer.up { display: block; }
+.flyer-dim { position: absolute; inset: 0; background: rgb(0 0 0 / 30%); opacity: 0; }
+.flyer-skin { position: absolute; top: 0; left: 0; background: var(--surface); backdrop-filter: var(--blur); box-shadow: var(--shadow); }
+.flyer-skin::before { opacity: 0; transition: opacity .25s; }
+.menu .flyer-skin::before { opacity: 1; }
+.flyer-logo { position: absolute; top: -12.5px; left: -12.5px; width: 25px; height: 25px; }
+.flyer-logo .logo { display: block; }
+.menu-body.still { position: absolute; z-index: auto; }
+.bar .me.away { opacity: 0; }
 
 /* Wallpaper switcher: a fan of slanted slices, the chosen one opened up */
 .walls { width: 100vw; max-width: none; height: fit-content; max-height: none; margin: auto 0; padding: 0; border: 0; background: none; overflow: hidden; }
@@ -610,4 +635,4 @@ kbd { font: 400 .75em var(--mono); }
 }
 
 @media (min-width: 760px) and (max-width: 900px) { :is(#clock-date, [data-id="clock-date"]) { display: none; } }
-@media (prefers-reduced-motion: reduce) { .wm .win, .spaces button, .walls-strip button, .themed { transition: none; } .wm .win::before, .menu::before, .surface::before { animation: none; } #desk, .bar, .lock *, #logo, .slider, .slider *, .badge b, .osd, .osd *, .context, .shade::before, .shade::after { transition: none; } :is(#vm-tray, [data-id="vm-tray"]), .hint { animation: none !important; } .power, .power::before { transition: none; } .panel, .panel *, .panel:popover-open, .panel:popover-open :is(.surface, .panel-in), .panel:popover-open .surface::before, .panel:popover-open [data-comes], .panel:popover-open .pill-face [data-part], .panel:popover-open .pill-face [data-part][data-goes], .panel .pill-face [data-part] { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { .wm .win, .spaces button, .walls-strip button, .themed { transition: none; } .wm .win::before, .flyer-skin::before, .surface::before { animation: none; } #desk, .bar, .lock *, .logo, .slider, .slider *, .badge b, .osd, .osd *, .context, .shade::before, .shade::after { transition: none; } :is(#vm-tray, [data-id="vm-tray"]), .hint { animation: none !important; } .power, .power::before { transition: none; } .panel, .panel *, .panel:popover-open, .panel:popover-open :is(.surface, .panel-in), .panel:popover-open .surface::before, .panel:popover-open [data-comes], .panel:popover-open .pill-face [data-part], .panel:popover-open .pill-face [data-part][data-goes], .panel .pill-face [data-part] { transition: none !important; } }

@@ -96,6 +96,34 @@ const wm = (() => {
     };
     const slideIn = (el, by) => el.animate({ translate: [`${by}px`, '0px'] }, { duration: 450, easing: EASE });
 
+    // Windows have some weight. They trail behind the mouse, tilt with speed, and settle when let go.
+    const bodies = new WeakMap();
+    const FOLLOW = { x: [620, 38], y: [620, 38], sx: [300, 24, 0.001], sy: [300, 24, 0.001] };
+    const LAND = { x: [230, 22], y: [230, 22], sx: [230, 21, 0.001], sy: [230, 21, 0.001] };
+    function body(el) {
+        if (bodies.has(el)) return bodies.get(el);
+        const b = spring({ x: 0, y: 0, sx: 1, sy: 1, r: 0 }, (at, v) => {
+            const held = el.classList.contains('dragging');
+            b.goal.r = held ? within(-7, v.x * 0.005, 7) : within(-1.5, v.x * 0.0012, 1.5);
+            el.style.translate = `${at.x}px ${at.y}px`;
+            el.style.rotate = `${at.r}deg`;
+            el.style.scale = `${at.sx} ${at.sy}`;
+        }, { ...LAND, r: [170, 11, 0.02] }, (at) => {
+            if (at.x || at.y || at.sx !== 1 || at.sy !== 1) return; // held somewhere, not home
+            for (const p of ['translate', 'rotate', 'scale', 'transformOrigin']) el.style[p] = '';
+            el.classList.remove('landing');
+        });
+        bodies.set(el, b);
+        return b;
+    }
+    // Nothing that way: it leans over, and comes back
+    function lean(dir) {
+        const el = wins[ws().focus];
+        if (!el) return;
+        const [x, y] = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] }[dir];
+        body(el).kick({ x: x * 480, y: y * 480 });
+    }
+
     // A window that has left is already gone; what you see leaving is a picture of it
     function ghost(el, frames, duration, easing) {
         if (calm.matches || el.hidden) return;
@@ -110,6 +138,17 @@ const wm = (() => {
         from.forEach((n, i) => { to[i].scrollTop = n.scrollTop; });
         copy.animate(frames, { duration, easing, fill: 'forwards' });
         setTimeout(() => copy.remove(), duration);
+    }
+
+    const put = (el, r) => Object.assign(el.style, { left: `${r.x}px`, top: `${r.y}px`, width: `${r.w}px`, height: `${r.h}px` });
+
+    // Only the sizes, for every step of dragging a gap
+    function reshape() {
+        const handles = [];
+        rects = {};
+        if (ws().root) measure(ws().root, 0, 0, desk.clientWidth, desk.clientHeight, rects, handles);
+        for (const [id, r] of Object.entries(rects)) put(wins[id], r);
+        desk.querySelectorAll('.gap').forEach((g, i) => { if (handles[i]) put(g, handles[i]); });
     }
 
     function render() {
@@ -134,7 +173,7 @@ const wm = (() => {
             if (!shown) continue;
             const r = single ? { x: 0, y: 0, w: W, h: H } : rects[id];
             if (wasHidden) { el.classList.add('placing'); requestAnimationFrame(() => el.classList.remove('placing')); }
-            el.style.cssText = `left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px`;
+            put(el, r);
             if (!wasHidden && !first) continue;
             if (first) popIn(el, 70 * nth++);
             else if (slide) slideIn(el, slide);
@@ -221,23 +260,68 @@ const wm = (() => {
         // Name them all only if the whole bar fits and the clock stays in the middle
         bar.classList.remove('many');
         bar.classList.toggle('many', bar.offsetWidth > innerWidth / 2 - 200 || bar.closest('.bar').scrollWidth > innerWidth);
+        moveBlob();
     }
 
+    // The mark behind the current workspace is one blob. Its front edge pulls harder than its back,
+    // so it stretches on the way and squashes against wherever it stops.
+    const blob = document.createElement('i');
+    blob.className = 'blob';
+    bar.prepend(blob);
+    const aim = () => {
+        const { b } = tabs[current - 1];
+        return b.offsetWidth ? { l: b.offsetLeft, r: b.offsetLeft + b.offsetWidth } : null;
+    };
+    const slime = spring({ l: 0, r: 0 }, ({ l, r }) => {
+        // The tabs are still changing width themselves, so keep looking where it should be
+        const goal = aim();
+        if (goal) Object.assign(slime.goal, goal);
+        const from = Math.max(3, l), to = Math.max(from + 10, Math.min(bar.clientWidth - 3, r));
+        const wide = (to - from) / Math.max(1, slime.goal.r - slime.goal.l);
+        blob.style.width = `${to - from}px`;
+        blob.style.transform = `translateX(${from}px) scaleY(${within(0.6, wide ** -0.5, 1.12)})`;
+    }, {}, () => bar.classList.remove('moving'));
+    let blobAt = null;
+    function moveBlob() {
+        const goal = aim();
+        if (!goal) { blobAt = null; return; }
+        if (blobAt === null) { blobAt = current; slime.set(goal); return; }
+        if (blobAt !== current) { slime.until = performance.now() + 450; bar.classList.add('moving'); }
+        blobAt = current;
+        const right = goal.l > slime.at.l;
+        const front = [430, 31], back = [190, 21];
+        slime.to(goal, { l: right ? back : front, r: right ? front : back });
+    }
+    document.fonts.ready.then(moveBlob);
+
+    const MIN = 0.18, MAX = 0.82; // how far a gap goes
+    let snap = null;
     function addHandle(h) {
         const g = document.createElement('div');
         g.className = `gap ${h.row ? 'gap-row' : 'gap-col'}`;
-        g.style.cssText = `left:${h.x}px;top:${h.y}px;width:${h.w}px;height:${h.h}px`;
+        put(g, h);
         g.addEventListener('pointerdown', (e) => {
             e.preventDefault();
+            snap?.end();
             const box = desk.getBoundingClientRect();
             document.body.classList.add('resizing');
+            // Keep hold of it where you took it
+            const off = h.row ? e.clientX - box.left - h.x : e.clientY - box.top - h.y;
             const move = (ev) => {
-                const at = (h.row ? ev.clientX - box.left : ev.clientY - box.top) - h.from;
-                h.node.ratio = Math.min(0.82, Math.max(0.18, at / h.span));
-                render();
+                const at = (h.row ? ev.clientX - box.left : ev.clientY - box.top) - off - h.from;
+                const stop = within(MIN, at / h.span, MAX);
+                h.node.ratio = stop + rubber(at - stop * h.span, Math.min(60, h.span * 0.07)) / h.span;
+                reshape();
             };
             const up = () => {
-                document.body.classList.remove('resizing');
+                const settled = () => { snap = null; render(); document.body.classList.remove('resizing'); };
+                const stop = within(MIN, h.node.ratio, MAX);
+                if (stop === h.node.ratio) {
+                    settled();
+                } else {
+                    snap = spring({ r: h.node.ratio }, ({ r }) => { h.node.ratio = r; reshape(); }, { r: [420, 17, 0.0004] }, settled);
+                    snap.to({ r: stop });
+                }
                 removeEventListener('pointermove', move);
                 removeEventListener('pointerup', up);
                 removeEventListener('pointercancel', up);
@@ -495,22 +579,68 @@ const wm = (() => {
             // Another window to swap with, or a workspace to go to
             const under = (ev) => document.elementsFromPoint(ev.clientX, ev.clientY).map((n) => n.closest?.('.win, .spaces button')).find((w) => w && w !== el);
             let over = null;
-            el.classList.add('dragging');
+            const b = body(el);
+            const box = desk.getBoundingClientRect();
+            const home = rects[id];
+            // Where in the window you grabbed it. It shrinks and lands around that point.
+            const fx = (e.clientX - box.x - home.x) / home.w, fy = (e.clientY - box.y - home.y) / home.h;
+            const small = within(0.35, 420 / home.w, 0.8);
+            let lifted = false;
+            const lift = () => {
+                lifted = true;
+                el.classList.add('dragging');
+                el.style.transformOrigin = `${fx * 100}% ${fy * 100}%`;
+            };
+            // The one it would swap with makes way a little
+            const nudge = (w, on) => {
+                w?.classList.toggle('drop', on);
+                if (!w?.dataset.win) return;
+                const r = rects[w.dataset.win];
+                if (!on || !r) { body(w).to({ x: 0, y: 0, sx: 1, sy: 1 }); return; }
+                const dx = r.x + r.w / 2 - home.x - home.w / 2, dy = r.y + r.h / 2 - home.y - home.h / 2;
+                const far = Math.hypot(dx, dy) || 1;
+                body(w).to({ x: dx / far * 12, y: dy / far * 12, sx: 0.965, sy: 0.965 });
+            };
             const move = (ev) => {
+                const dx = ev.clientX - e.clientX, dy = ev.clientY - e.clientY;
+                if (!lifted && Math.hypot(dx, dy) < 4) return;
+                if (!lifted) lift();
                 const next = under(ev);
-                if (next !== over) { over?.classList.remove('drop'); next?.classList.add('drop'); over = next; }
+                if (next !== over) { nudge(over, false); nudge(next, true); over = next; }
+                // Over a workspace it gets out of the way, so you can see which one
+                const s = next && !next.dataset.win ? Math.min(small, 150 / home.w) : small;
+                b.to({ x: dx, y: dy, sx: s, sy: s }, FOLLOW);
+            };
+            // Its place may be another size by now. Start from what's on screen and settle into that.
+            const land = (act) => {
+                if (!lifted) { act(); return; }
+                const seen = { x: home.x + fx * home.w + b.at.x, y: home.y + fy * home.h + b.at.y, w: home.w * b.at.sx, h: home.h * b.at.sy };
+                el.classList.add('placing', 'landing');
+                el.classList.remove('dragging');
+                act();
+                const r = rects[id];
+                if (r && !calm.matches) {
+                    Object.assign(b.at, { x: seen.x - r.x - fx * r.w, y: seen.y - r.y - fy * r.h, sx: seen.w / r.w, sy: seen.h / r.h });
+                    Object.assign(b.v, { x: within(-2500, b.v.x, 2500), y: within(-2500, b.v.y, 2500), sx: 0, sy: 0 });
+                }
+                b.to({ x: 0, y: 0, sx: 1, sy: 1 }, LAND);
+                if (!calm.matches) el.style.translate = `${b.at.x}px ${b.at.y}px`, el.style.scale = `${b.at.sx} ${b.at.sy}`;
+                void el.offsetWidth;
+                el.classList.remove('placing');
             };
             const end = (ev) => {
-                el.classList.remove('dragging');
-                over?.classList.remove('drop');
+                nudge(over, false);
                 removeEventListener('pointermove', move);
                 removeEventListener('pointerup', end);
                 removeEventListener('pointercancel', end);
                 const tab = tabs.find(({ b }) => b === over);
                 ws().focus = id;
-                if (ev.type !== 'pointerup' || !over) { render(); enter(id); }
-                else if (tab) send(tab.n);
-                else { swap(id, over.dataset.win); enter(id); }
+                land(() => {
+                    if (ev.type !== 'pointerup' || !over) render();
+                    else if (tab) send(tab.n);
+                    else swap(id, over.dataset.win);
+                });
+                enter(id);
             };
             addEventListener('pointermove', move);
             addEventListener('pointerup', end);
@@ -525,91 +655,270 @@ const wm = (() => {
     const filter = document.getElementById('menu-filter');
     const list = document.getElementById('menu-list');
 
-    function fillMenu() {
-        const q = filter.value.trim().toLowerCase();
+    const icon = (name) => {
+        const i = document.createElement('i');
+        i.className = 'ms';
+        i.setAttribute('aria-hidden', 'true');
+        i.textContent = name;
+        return i;
+    };
+
+    // What you opened lately comes first, so Alt+D and Enter goes back to the last thing
+    let recent = [];
+    try { recent = JSON.parse(localStorage.getItem('recent')).filter((n) => typeof n === 'string').slice(0, 3); } catch { /* nothing yet */ }
+    function remember(name) {
+        recent = [name, ...recent.filter((n) => n !== name)].slice(0, 3);
+        try { localStorage.setItem('recent', JSON.stringify(recent)); } catch { /* lasts until reload */ }
+    }
+
+    function everything(q) {
         const items = Object.entries(wins).map(([id, el]) => ({
+            icon: isTerm(id) ? 'terminal' : 'web_asset',
             name: nameOf(id),
             also: el.dataset.name, // so `linux` still finds the terminal that has vim in it
+            words: id === 'projects' ? 'work code' : id === 'home' ? 'about contact me' : '',
             comment: spaceOf(id) ? `on workspace ${spaceOf(id)}` : '',
-            run: () => open(id),
+            run: (row) => open(id, row),
         }));
+        const room = terms.size < MAX_TERMS;
         if (vmState === 'running') {
-            const room = terms.size < MAX_TERMS;
             // The VM sends this list when it boots
             items.push(...[{ name: 'new terminal', comment: 'Another shell in the same Linux' }, ...vmApps].map((app) => ({
+                icon: 'terminal',
                 name: app.name.toLowerCase(),
+                words: app.id ? 'linux program' : 'shell',
                 comment: room ? app.comment : 'Close a terminal first',
                 off: !room,
                 run: () => openTerm(app.id ? app : null),
             })));
         }
+        const flip = (name, id, glyph, words) => ({ icon: glyph, name, words, comment: desktop.isOn(id) ? 'On' : 'Off', run: () => desktop.flip(id) });
         items.push(
-            { name: 'control center', comment: 'Alt A', run: desktop.center },
-            { name: 'wallpaper', comment: 'Alt W', run: theme.pick },
-            { name: 'lock', comment: 'Alt Esc', run: desktop.lock },
-            { name: 'reset layout', comment: 'Every window back where it started', run: resetLayout },
+            { icon: 'tune', name: 'control center', words: 'settings volume brightness notifications', comment: 'Alt A', run: () => desktop.center() },
+            { icon: 'wallpaper', name: 'wallpaper', words: 'theme colours colors background', comment: 'Alt W', run: () => theme.pick() },
+            { icon: 'lock', name: 'lock', words: 'screen password', comment: 'Alt Esc', run: () => desktop.lock() },
+            flip('night light', 'night', 'bedtime', 'dark warm blue'),
+            flip('silence', 'silence', 'do_not_disturb_on', 'notifications quiet disturb'),
+            flip('keep awake', 'awake', 'coffee', 'caffeine sleep'),
+            { icon: 'volume_off', name: desktop.muted() ? 'unmute' : 'mute', words: 'sound volume', comment: 'Alt M', run: () => desktop.mute() },
+            { icon: 'restart_alt', name: 'reset layout', words: 'windows', comment: 'Every window back where it started', run: resetLayout },
         );
-        list.replaceChildren(...items.filter((i) => i.name.includes(q) || i.also?.includes(q)).map((item) => {
+        if (document.fullscreenEnabled) items.push(flip('full screen', 'full', 'fullscreen', 'browser hide'));
+        for (const a of document.querySelectorAll('.me-card a')) {
+            items.push({ icon: 'arrow_outward', name: a.textContent.toLowerCase(), words: 'link code profile', comment: a.host, run: () => a.click() });
+        }
+        // Whatever else you typed might be a command. It is a real Linux, after all
+        if (q && vmState === 'running' && room) {
+            items.push({ icon: 'play_arrow', name: `run ${q}`, always: true, comment: 'in Linux', run: () => openTerm(null, q) });
+        }
+        return items;
+    }
+
+    function fillMenu() {
+        const q = filter.value.trim();
+        const found = q ? search(everything(q), q) : everything('').map((item) => ({ item, hits: [] }))
+            .sort((a, b) => ((recent.indexOf(a.item.name) + 1) || 9) - ((recent.indexOf(b.item.name) + 1) || 9));
+        list.replaceChildren(...found.map(({ item, hits }) => {
             const li = document.createElement('li');
             const b = document.createElement('button');
             b.type = 'button';
             b.disabled = Boolean(item.off);
-            b.textContent = item.name;
-            if (item.comment) {
-                const note = document.createElement('small');
-                note.textContent = item.comment;
-                b.append(note);
-            }
-            b.addEventListener('click', () => closeMenu(item.run));
+            const name = document.createElement('span');
+            // The letters that matched stand out
+            [...item.name].forEach((c, i) => {
+                if (hits.includes(i)) name.append(Object.assign(document.createElement('mark'), { textContent: c }));
+                else name.append(c);
+            });
+            name.normalize();
+            b.append(icon(item.icon), name);
+            if (item.comment) b.append(Object.assign(document.createElement('small'), { textContent: item.comment }));
+            b.addEventListener('click', () => {
+                if (!item.always) remember(item.name);
+                closeMenu(item.run, b);
+            });
             li.append(b);
             return li;
         }));
         if (!list.children.length) list.innerHTML = '<li class="none">Nothing by that name.</li>';
+        list.scrollTop = 0;
+        pick();
+        if (sheet.place) sheet.place.h = sheet.offsetHeight;
+        // The box follows the results
+        if (stage === 'full') fly.to({ h: sheet.offsetHeight }, { h: [330, 27] });
     }
-    function openMenu(from = null) {
+
+    // The highlight is one thing that glides to whatever Enter would open
+    const glide = spring({ t: 0, b: 0, push: 0 }, ({ t, b, push }) => {
+        list.style.setProperty('--top', `${t}px`);
+        list.style.setProperty('--tall', `${Math.max(12, b - t)}px`);
+        list.style.translate = `0 ${push}px`;
+    }, { push: [460, 15] });
+    const rows = () => [...list.querySelectorAll('button:enabled')];
+    function pick(jump = false, at = document.activeElement) {
+        const all = rows();
+        const row = all.includes(at) ? at : all[0];
+        list.querySelector('.picked')?.classList.remove('picked');
+        list.classList.toggle('nothing', !row);
+        if (!row) return;
+        row.classList.add('picked');
+        const goal = { t: row.offsetTop, b: row.offsetTop + row.offsetHeight };
+        if (jump) { glide.set({ ...goal, push: 0 }); return; }
+        const down = goal.t > glide.at.t;
+        const front = [620, 38], back = [330, 29];
+        glide.to(goal, { t: down ? back : front, b: down ? front : back });
+    }
+    menu.addEventListener('focusin', (e) => pick(false, e.target));
+
+    // The launcher is the button from the bar. It flies out as the circle it already is, opens up
+    // into a search box, and that unrolls the results. You can type from the first moment.
+    // The part that flies lives in the dialog while it's open, and flies home on its own, so the
+    // keyboard is back in your window at once.
+    const sheet = document.getElementById('menu-body');
+    const flyer = document.getElementById('flyer');
+    const [dim, skin, badge] = flyer.children;
+    const logo = document.getElementById('logo');
+    const me = document.getElementById('menu-open');
+    const ROW = 58; // the search box, same as .menu input
+    let stage = 'home'; // out, wide, full, leaving
+    let steps = [];
+    let still = null; // a picture of the results, fading while the box folds up
+    const near = 0.4;
+    const fly = spring({ x: 0, y: 0, w: 38, h: 38, s: 25, turn: 0, dim: 0, show: 0 }, (at) => {
+        const w = Math.max(0, at.w), h = Math.max(0, at.h);
+        const left = at.x - w / 2, top = at.y - Math.min(h, ROW) / 2;
+        const round = Math.min(h / 2, w / 2, within(20, 29 - (h - ROW) / 6, 29));
+        Object.assign(skin.style, { width: `${w}px`, height: `${h}px`, transform: `translate(${left}px, ${top}px)`, borderRadius: `${round}px` });
+        const size = Math.max(0, at.s);
+        badge.style.transform = `translate(${left + Math.min(w, ROW) / 2}px, ${at.y}px) rotate(${at.turn}deg) scale(${size / 25})`;
+        dim.style.opacity = within(0, at.dim, 1);
+        if (stage === 'leaving') { if (still) still.style.opacity = within(0, at.show, 1); }
+        else sheet.style.opacity = within(0, at.show, 1);
+        const box = still ?? sheet;
+        const r = box.place;
+        if (r) box.style.clipPath = `inset(${top - r.y}px ${r.x + r.w - left - w}px ${r.y + r.h - top - h}px ${left - r.x}px round ${round}px)`;
+    }, { dim: [170, 26, 0.01], show: [260, 32, 0.01], turn: [120, 19, 0.5] }, () => { if (stage === 'leaving') landed(); });
+
+    // Where it lives. On a phone there's no such button, and it comes out of nothing instead
+    const home = () => {
+        const r = me.getBoundingClientRect();
+        return r.width ? { x: r.x + r.width / 2, y: r.y + r.height / 2, w: 38, h: 38, s: 25 } : null;
+    };
+    const dress = () => { const b = badge.firstChild; b.style.clipPath = logo.style.clipPath; b.style.rotate = logo.style.rotate; };
+    new MutationObserver(dress).observe(logo, { attributes: true, attributeFilter: ['style'] });
+
+    function landed(bounce = true) {
+        stage = 'home';
+        steps.forEach(clearTimeout);
+        still?.remove();
+        still = null;
+        flyer.classList.remove('up');
+        document.body.append(flyer);
+        me.classList.remove('away');
+        if (bounce && !calm.matches) me.animate({ scale: [0.86, 1.09, 1] }, { duration: 260, easing: 'ease-out' });
+    }
+
+    const wide = () => {
+        if (stage !== 'out') return;
+        stage = 'wide';
+        fly.to({ w: menu.offsetWidth, s: 27, show: 1 }, { w: [300, 25, near], s: [300, 24, near] });
+    };
+    const unroll = () => {
+        if (stage !== 'wide') return;
+        stage = 'full';
+        fly.to({ h: sheet.offsetHeight }, { h: [250, 23, near] });
+    };
+
+    function openMenu() {
         if (menu.open) { closeMenu(); return; }
         if (terms.size >= MAX_TERMS) settle();
+        steps.forEach(clearTimeout);
+        still?.remove();
+        still = null;
+        const back = stage === 'leaving'; // caught on its way home
+        stage = 'out';
         filter.value = '';
         fillMenu();
+        menu.prepend(flyer);
+        flyer.classList.add('up');
         menu.showModal();
-        // Opened with the logo, it flies out of the logo
-        menu.away = null;
-        const r = from?.getBoundingClientRect();
-        if (r?.width) {
-            const m = menu.getBoundingClientRect();
-            menu.away = { opacity: 0, translate: `${r.x + r.width / 2 - m.x - m.width / 2}px ${r.y + r.height / 2 - m.y - m.height / 2}px`, scale: 0.08 };
-            if (!calm.matches) menu.animate([menu.away, { opacity: 1, offset: 0.35 }, { opacity: 1, translate: '0px 0px', scale: 1 }], { duration: 420, easing: 'cubic-bezier(.2, .9, .2, 1)' });
-        } else {
-            popIn(menu);
-        }
-        if (!calm.matches) menu.animate({ opacity: [0, 1] }, { duration: 200, pseudoElement: '::backdrop' });
+        filter.focus();
+        list.scrollTop = 0;
+        pick(true);
+        const m = menu.getBoundingClientRect();
+        sheet.place = { x: m.x, y: m.y, w: m.width, h: m.height };
+        me.classList.add('away');
+        dress();
+        const to = { x: m.x + m.width / 2, y: m.y + ROW / 2, w: ROW, h: ROW, s: 34, dim: 1 };
+        if (!back) fly.set({ ...(home() ?? { ...to, w: 0, h: 0, s: 0 }), turn: 0, dim: 0, show: 0 });
+        if (calm.matches) { fly.set({ ...to, w: m.width, h: sheet.offsetHeight, s: 27, show: 1, turn: 0 }); stage = 'full'; return; }
+        // Sideways first, then down: an arc rather than a line
+        fly.to({ ...to, turn: 360 }, { x: [250, 25, near], y: [170, 20, near], w: [300, 24, near], h: [300, 24, near], s: [260, 19, near] });
+        steps = [setTimeout(wide, 190), setTimeout(unroll, 290)];
     }
-    function closeMenu(then) {
-        // Nothing chosen: back to where it came from
-        if (!then && menu.away) {
-            theme.shut(menu, () => [
-                menu.animate([{ opacity: 1, translate: '0px 0px', scale: 1 }, { opacity: 1, offset: 0.6 }, menu.away], { duration: 280, easing: 'cubic-bezier(.5, 0, .3, 1)', fill: 'forwards' }),
-                menu.animate({ opacity: [1, 0] }, { duration: 280, pseudoElement: '::backdrop', fill: 'forwards' }),
-            ], 280);
-            return;
+
+    function closeMenu(then, from) {
+        if (!menu.open) return;
+        steps.forEach(clearTimeout);
+        stage = 'leaving';
+        if (!calm.matches) {
+            still = sheet.cloneNode(true);
+            still.removeAttribute('id');
+            still.querySelectorAll('[id]').forEach((n) => n.removeAttribute('id'));
+            still.querySelector('input').value = filter.value;
+            still.inert = true;
+            still.place = sheet.place;
+            still.classList.add('still');
+            Object.assign(still.style, { left: `${still.place.x}px`, top: `${still.place.y}px`, width: `${still.place.w}px` });
         }
-        theme.shut(menu, () => [
-            menu.animate({ opacity: [1, 0], scale: [1, 0.86] }, { duration: 180, easing: 'cubic-bezier(.4, 0, .6, 1)', fill: 'forwards' }),
-            menu.animate({ opacity: [1, 0] }, { duration: 180, pseudoElement: '::backdrop', fill: 'forwards' }),
-        ], 180, then);
+        const scrolled = list.scrollTop;
+        document.body.append(flyer);
+        if (still) { flyer.insertBefore(still, badge); still.querySelector('ul').scrollTop = scrolled; }
+        // The window it opens grows out of the row you picked, so that has to be measured first
+        const row = from?.getBoundingClientRect();
+        menu.close();
+        if (calm.matches) { landed(false); then?.({ getBoundingClientRect: () => row }); return; }
+        const to = home() ?? { w: 0, h: 0, s: 0 };
+        // Rolls up first, then heads home
+        fly.to({ h: ROW, show: 0, dim: 0 }, { h: [620, 46, near], show: [700, 52, 0.01], dim: [240, 31, 0.01] });
+        steps = [
+            setTimeout(() => fly.to({ w: ROW }, { w: [620, 46, near] }), 50),
+            setTimeout(() => fly.to({ ...to, turn: 0 }, { x: [330, 32, near], y: [250, 29, near], w: [420, 38, near], h: [420, 38, near], s: [330, 32, near], turn: [190, 26, 0.5] }), 130),
+        ];
+        if (!then && ws().root) enter(ws().focus);
+        then?.({ getBoundingClientRect: () => row });
     }
+    // The lock screen closes it without asking
+    menu.addEventListener('close', () => { if (!menu.open && stage !== 'leaving' && stage !== 'home') { fly.end(); landed(false); } });
+    addEventListener('resize', () => {
+        if (!menu.open) return;
+        const m = menu.getBoundingClientRect();
+        sheet.place = { x: m.x, y: m.y, w: m.width, h: m.height };
+        fly.to({ x: m.x + m.width / 2, y: m.y + ROW / 2, ...(stage === 'full' ? { w: m.width, h: sheet.offsetHeight } : {}) });
+    });
     menu.addEventListener('cancel', (e) => { e.preventDefault(); closeMenu(); });
-    filter.addEventListener('input', fillMenu);
+    // Typing doesn't wait for it to finish unfolding
+    filter.addEventListener('input', () => { wide(); unroll(); fillMenu(); });
     menu.addEventListener('keydown', (e) => {
-        const buttons = [...list.querySelectorAll('button:enabled')];
+        const buttons = rows();
+        const bump = (way) => { if (!e.repeat) glide.kick({ push: way * 190 }); };
         const at = buttons.indexOf(document.activeElement);
         if (e.key === 'Enter' && at < 0) { e.preventDefault(); buttons[0]?.click(); }
-        if (e.key === 'ArrowDown') { e.preventDefault(); buttons[Math.min(at + 1, buttons.length - 1)]?.focus(); }
-        if (e.key === 'ArrowUp') { e.preventDefault(); (buttons[at - 1] ?? filter).focus(); }
+        if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            // While you type, the first one is already picked
+            const next = buttons[Math.max(at, 0) + 1];
+            if (next) { next.focus(); pick(); } else bump(1);
+        }
+        if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            if (at > 1) { buttons[at - 1].focus(); pick(); }
+            else if (at < 0) bump(-1);
+            else { filter.focus(); pick(); list.scrollTop = 0; }
+        }
     });
-    menu.addEventListener('click', (e) => { if (e.target === menu) closeMenu(); });
-    document.getElementById('menu-open').addEventListener('click', (e) => openMenu(e.currentTarget));
-    document.getElementById('empty-open').addEventListener('click', (e) => openMenu(e.currentTarget));
+    menu.addEventListener('pointerdown', (e) => { if (e.target === menu) closeMenu(); });
+    me.addEventListener('click', openMenu);
+    document.getElementById('empty-open').addEventListener('click', openMenu);
 
     // ---- keys ----
 
@@ -632,12 +941,12 @@ const wm = (() => {
         if (e.altKey && !e.ctrlKey && !e.metaKey) {
             const dir = DIRS[e.code];
             let act = null;
-            if (e.code === 'KeyD' && !theme.isOpen()) act = () => openMenu();
+            if (e.code === 'KeyD' && !theme.isOpen()) act = openMenu;
             else if (menu.open) return;
             else if (e.code === 'KeyW') act = theme.pick;
             else if (theme.isOpen()) return;
-            else if (dir && e.shiftKey) act = () => { if (!full) swap(ws().focus, neighbour(dir)); };
-            else if (dir) act = () => { const n = neighbour(dir); if (n) focus(n); };
+            else if (dir && e.shiftKey) act = () => { const n = full ? null : neighbour(dir); if (n) swap(ws().focus, n); else if (!e.repeat) lean(dir); };
+            else if (dir) act = () => { const n = neighbour(dir); if (n) focus(n); else if (!e.repeat) lean(dir); };
             else if (e.code === 'KeyC') act = desktop.calendar;
             else if (e.code === 'KeyA') act = desktop.center;
             else if (e.code === 'Escape') act = desktop.lock;
@@ -745,8 +1054,8 @@ const wm = (() => {
         if (!by || e.timeStamp - scrolled < 180) return;
         const used = tabs.map(({ n }) => n).filter((n) => spaces[n].root || n === current);
         const next = used[used.indexOf(current) + by];
-        if (!next) return;
         scrolled = e.timeStamp;
+        if (!next) { slime.kick({ l: by * 420, r: by * 420 }); return; }
         toSpace(next);
     }, { passive: false });
 
@@ -768,7 +1077,7 @@ const wm = (() => {
 
     return {
         open,
-        menu: () => openMenu(),
+        menu: openMenu,
         add,
         close,
         settle,

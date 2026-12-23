@@ -343,6 +343,34 @@ const desktop = (() => {
             keep();
         });
     }
+    // Hold a switch and it swells while the ones beside it give way. Flip it and it wobbles.
+    for (const [row, wide] of [['.tiles', 0], ['.rounds', 46], ['.lock-acts', 40]]) {
+        const group = document.querySelector(row);
+        const all = [...group.children];
+        const keys = all.flatMap((_, i) => [`p${i}`, `r${i}`]);
+        const s = spring(Object.fromEntries(keys.map((k) => [k, 0])), (at) => {
+            const shown = all.map((b, i) => [b, i]).filter(([b]) => !b.hidden);
+            const swell = shown.map(([, i], n) => at[`p${i}`] - 0.45 * ((at[`p${shown[n - 1]?.[1]}`] ?? 0) + (at[`p${shown[n + 1]?.[1]}`] ?? 0)));
+            shown.forEach(([b, i], n) => {
+                const icon = b.querySelector('.ms');
+                icon.style.rotate = `${at[`r${i}`]}deg`;
+                if (wide) (row === '.rounds' ? icon : b).style.width = `${wide + 10 * swell[n]}px`;
+            });
+            if (!wide && shown.length > 1) group.style.gridTemplateColumns = swell.map((p) => `${1 + 0.09 * p}fr`).join(' ');
+        }, Object.fromEntries(keys.map((k) => [k, k[0] === 'p' ? [430, 15, 0.004] : [330, 11, 0.05]])), () => {
+            if (keys.some((k) => s.goal[k])) return;
+            group.style.gridTemplateColumns = '';
+            for (const b of all) { b.style.width = ''; Object.assign(b.querySelector('.ms').style, { rotate: '', width: '' }); }
+        });
+        all.forEach((b, i) => {
+            b.addEventListener('pointerdown', () => { if (!calm.matches && !b.disabled) s.to({ [`p${i}`]: 1 }); });
+            // A quick tap, or the keyboard, gets the whole wobble too
+            b.addEventListener('click', () => s.kick({ [`p${i}`]: 13, [`r${i}`]: b.getAttribute('aria-pressed') === 'true' ? -330 : 330 }));
+        });
+        for (const end of ['pointerup', 'pointercancel']) {
+            addEventListener(end, () => { if (keys.some((k) => s.goal[k])) s.to(Object.fromEntries(keys.map((k) => [k, 0]))); }, true);
+        }
+    }
     function keep() {
         try { localStorage.setItem(KEY, JSON.stringify(set)); } catch { /* lasts until reload */ }
         drawToggles();
@@ -389,12 +417,16 @@ const desktop = (() => {
             icon: (v) => (set.muted ? 'volume_off' : v > 50 ? 'volume_up' : v > 0 ? 'volume_down' : 'volume_mute'),
         },
     };
+    const sliders = {}; // their springs
     function drawLevel(name) {
         const v = levels[name].get();
         const slider = document.querySelector(`[data-level="${name}"]`);
         const input = slider.querySelector('input');
         if (Number(input.value) !== v) input.value = v;
-        slider.style.setProperty('--at', v / 100);
+        const s = sliders[name];
+        if (!s) slider.style.setProperty('--at', v / 100);
+        else if (slider.classList.contains('drag')) s.follow(v / 100);
+        else s.to({ at: v / 100 });
         slider.classList.toggle('low', v < 14);
         show(slider.querySelector('.ms'), levels[name].icon(v));
         $('mute').setAttribute('aria-pressed', String(set.muted));
@@ -469,7 +501,8 @@ const desktop = (() => {
         p.frame = osd.matches(':popover-open') ? requestAnimationFrame(swing) : 0;
     }
     function showOsd(name, from) {
-        if (center.matches(':popover-open')) return; // its slider is already moving
+        // Its slider is already moving, or has nowhere left to go
+        if (center.matches(':popover-open')) { if (from === levels[name].get()) sliders[name].bump(from ? 1 : -1); return; }
         const p = pluck;
         const v = levels[name].get();
         const opening = !osd.matches(':popover-open');
@@ -521,16 +554,51 @@ const desktop = (() => {
         const name = slider.dataset.level;
         const input = slider.querySelector('input');
         input.addEventListener('input', () => setLevel(name, Number(input.value)));
-        // Follow the finger exactly while dragging, glide the rest of the time
+        // The grip squashes under your finger and stretches at speed. Past either end the whole
+        // slider gives a little, then springs back.
+        const grip = slider.querySelector('.grip');
+        const s = spring({ at: levels[name].get() / 100, grab: 0, fast: 0, push: 0 }, ({ at, grab, fast, push }, v) => {
+            slider.style.setProperty('--at', within(-0.015, at, 1.015));
+            const tall = Math.min(0.2, Math.abs(v.at) * 0.05 + Math.abs(fast));
+            grip.style.scale = `${1 + 0.8 * grab} ${1 - 0.2 * grab + tall}`;
+            slider.style.transformOrigin = push > 0 ? 'left' : 'right';
+            slider.style.transform = push ? `scale(${1 + Math.abs(push) / 340}, ${1 - Math.abs(push) / 130})` : '';
+        }, { at: [300, 21, 0.0005], grab: [480, 17, 0.004], fast: [260, 26, 0.004], push: [520, 15] });
+        s.follow = (at) => {
+            const by = Math.abs(at - s.at.at);
+            s.set({ at });
+            s.kick({ fast: Math.min(3, by * 40) });
+        };
+        s.bump = (way) => { if (Math.abs(s.at.push) < 3) s.kick({ push: way * 330 }); };
+        sliders[name] = s;
+        // Follow the finger exactly while dragging, spring the rest of the time
         let from = null;
-        input.addEventListener('pointerdown', (e) => { from = e.clientX; });
-        input.addEventListener('pointermove', (e) => { if (from !== null && Math.abs(e.clientX - from) > 3) slider.classList.add('drag'); });
-        for (const end of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-            input.addEventListener(end, () => { from = null; slider.classList.remove('drag'); });
-        }
+        input.addEventListener('pointerdown', (e) => { from = e.clientX; s.to({ grab: 1 }); });
+        addEventListener('pointermove', (e) => {
+            if (from === null) return;
+            if (Math.abs(e.clientX - from) > 3) slider.classList.add('drag');
+            const r = slider.parentElement.getBoundingClientRect(); // this one doesn't stretch
+            const past = e.clientX > r.right - 12 ? e.clientX - r.right + 12 : Math.min(0, e.clientX - r.left - 12);
+            s.to({ push: calm.matches ? 0 : rubber(past, 26) });
+        });
+        const letGo = () => {
+            if (from === null) return;
+            from = null;
+            slider.classList.remove('drag');
+            s.to({ grab: 0, push: 0 });
+        };
+        for (const end of ['pointerup', 'pointercancel']) addEventListener(end, letGo, true);
+        input.addEventListener('lostpointercapture', letGo);
+        const atEnd = (way) => levels[name].get() === (way > 0 ? 100 : 0);
+        input.addEventListener('keydown', (e) => {
+            const way = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key];
+            if (way && !e.altKey && !e.repeat && atEnd(way)) s.bump(way);
+        });
         slider.addEventListener('wheel', (e) => {
             e.preventDefault();
-            setLevel(name, levels[name].get() + wheelStep(e));
+            const by = wheelStep(e);
+            if (by && atEnd(by)) s.bump(Math.sign(by));
+            setLevel(name, levels[name].get() + by);
         }, { passive: false });
         levels[name].put === levels.volume.put ? sound.level(levels.volume.get() / 100) : drawShade();
         drawLevel(name);
@@ -1068,13 +1136,14 @@ const desktop = (() => {
     const LOGOS = ['cookie4', 'pentagon', 'softBurst', 'clamShell', 'gem', 'fan', 'verySunny', 'ghostish', 'diamond'];
     const logo = $('logo');
     function space(n) {
+        if (n === here) return;
         logo.style.clipPath = shapes.clip(LOGOS[n - 1], 0.95);
         logo.style.rotate = `${(n - 1) * 90}deg`;
         here = n;
         drawTab();
     }
     // The browser tab wears the same shape, in the wallpaper's colour
-    let here = 1;
+    let here = 0;
     function drawTab() {
         $('tab-icon').href = shapes.icon(LOGOS[here - 1], theme.scheme().vars['--primary'], (here - 1) * Math.PI / 2);
     }
@@ -1085,5 +1154,5 @@ const desktop = (() => {
     drawNotes();
     drawShade();
 
-    return { notify, stats, calendar: () => calendar.togglePopover(), center: () => center.togglePopover(), lock: () => lockUp(), sun, locked: () => lock.open, space, bell: () => { if (!set.silence) sound.play('bell'); } };
+    return { notify, stats, calendar: () => calendar.togglePopover(), center: () => center.togglePopover(), lock: () => lockUp(), sun, locked: () => lock.open, space, flip: (name) => document.querySelector(`.center [data-toggle="${name}"]`).click(), isOn: (name) => switches[name].on(), mute, muted: () => set.muted, bell: () => { if (!set.silence) sound.play('bell'); } };
 })();

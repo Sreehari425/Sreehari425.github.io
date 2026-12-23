@@ -224,6 +224,7 @@ function makeTerm(id, el, min = null) {
 
     const WINDOW = 8192; // typed but not yet taken by the program
     const encoder = new TextEncoder();
+    let first = '';
     let typed = [];
     let sent = 0, accepted = 0;
     let got = 0, drawn = 0, told = 0;
@@ -245,6 +246,8 @@ function makeTerm(id, el, min = null) {
         print(text) { xterm.write(text); },
         recolour() { xterm.options.theme = theme.xterm(); },
 
+        // Typed as soon as there's a prompt to type it at
+        run(command) { first = command; },
         start(app = '') {
             t.fit();
             typed = [];
@@ -267,6 +270,7 @@ function makeTerm(id, el, min = null) {
         accepted(total) { accepted = total; t.pump(); },
         output(bytes) {
             const { channel } = t;
+            if (first && new TextDecoder().decode(bytes).includes('$ ')) { t.type(`${first}\r`); first = ''; }
             xterm.write(bytes, () => {
                 if (t.channel !== channel) return;
                 drawn += bytes.length;
@@ -306,9 +310,9 @@ const focusedTerm = () => terms.get(wm.focused());
 function handleV86Input(data) { focusedTerm()?.type(data); }
 
 // A new window with a shell in it, or one of the VM's programs
-function openTerm(app = null) {
+function openTerm(app = null, command = '') {
     if (vmState !== 'running') { wm.open('linux'); return; }
-    if (!app && !terms.has('linux')) { wm.open('linux'); return; }
+    if (!app && !terms.has('linux')) { wm.open('linux'); terms.get('linux')?.run(command); return; }
     if (terms.size >= MAX_TERMS) wm.settle(); // one that was just closed may still be running
     if (terms.size >= MAX_TERMS) return;
 
@@ -321,6 +325,7 @@ function openTerm(app = null) {
     wm.add(id, name, el);
     const t = makeTerm(id, el, app?.min);
     if (app) t.print(`Starting ${app.name}...\r\n`);
+    t.run(command);
     t.start(app?.id);
     t.focus();
 }
