@@ -9,7 +9,6 @@ const wm = (() => {
     const GAP = 14; // same as --gap in style.css
     const MIN_W = 270, MIN_H = 190;
     const desk = document.getElementById('desk');
-    const tasks = document.getElementById('tasks');
     const empty = document.getElementById('empty');
     const tiling = matchMedia('(min-width: 760px) and (min-height: 480px)');
     const wins = Object.fromEntries([...document.querySelectorAll('.win')].map((el) => [el.dataset.win, el]));
@@ -27,15 +26,10 @@ const wm = (() => {
     let full = false;
     let rects = {};
     let drawn = null;    // the workspace on screen
+    let alone = null;    // the window you were in last
     let fresh = null;    // a window that was just opened
     let origin = null;   // where on screen it was opened from
     let gone = null;     // the window closed last, while that can still be undone
-
-    // Phones have no tray, so the control center joins the switcher
-    const moreTask = document.createElement('button');
-    moreTask.type = 'button';
-    moreTask.textContent = 'controls';
-    moreTask.popoverTargetElement = document.getElementById('center');
 
     const bar = document.getElementById('spaces');
     const tabs = Object.keys(spaces).map(Number).map((n) => {
@@ -57,6 +51,9 @@ const wm = (() => {
     };
     const isTerm = (id) => id === 'linux' || id.startsWith('term-');
     const leaves = (n) => (!n ? [] : typeof n === 'string' ? [n] : [...leaves(n.a), ...leaves(n.b)]);
+    // Phones have the real Linux, and one shell is plenty on a small screen
+    const usable = (id) => tiling.matches || id !== 'fakesh';
+    const inOrder = () => Object.values(spaces).flatMap((s) => leaves(s.root)).filter(usable);
     const spaceOf = (id) => Object.keys(spaces).map(Number).find((s) => leaves(spaces[s].root).includes(id));
     const mapLeaves = (n, f) => (typeof n === 'string' ? f(n) : { ...n, a: mapLeaves(n.a, f), b: mapLeaves(n.b, f) });
     const without = (n, id) => {
@@ -158,7 +155,12 @@ const wm = (() => {
     }
 
     function render() {
+        if (!usable(ws().focus)) {
+            const next = leaves(ws().root).find(usable) ?? inOrder()[0];
+            if (next) { current = spaceOf(next); ws().focus = next; }
+        }
         const { root, focus } = ws();
+        placeKeyboard(); // first, because it takes some of the room
         const W = desk.clientWidth, H = desk.clientHeight;
         const handles = [];
         rects = {};
@@ -166,7 +168,11 @@ const wm = (() => {
 
         const single = !tiling.matches || full;
         const first = drawn === null;
-        const slide = first || drawn === current || !tiling.matches || calm.matches ? 0 : Math.sign(current - drawn) * innerWidth;
+        // On a phone the windows are side by side, in the order they have on the bar
+        const order = inOrder();
+        const step = tiling.matches ? current - drawn : order.includes(alone) && focus !== fresh ? order.indexOf(focus) - order.indexOf(alone) : 0;
+        const slide = first || calm.matches ? 0 : Math.sign(step) * innerWidth;
+        alone = focus;
         if (!first && drawn !== current) previous = drawn;
         drawn = current;
         let nth = 0;
@@ -174,7 +180,7 @@ const wm = (() => {
             view.layout();
             for (const [id, el] of Object.entries(wins)) el.classList.toggle('focused', id in rects && id === focus);
         } else for (const [id, el] of Object.entries(wins)) {
-            const shown = id in rects && (!single || id === focus);
+            const shown = id in rects && (!single || id === focus) && usable(id);
             const wasHidden = el.hidden;
             if (!shown && slide) ghost(el, { translate: ['0px', `${-slide}px`] }, 450, EASE);
             el.hidden = !shown;
@@ -193,20 +199,11 @@ const wm = (() => {
 
         desk.querySelectorAll('.gap').forEach((g) => g.remove());
         if (!single && !view.on()) handles.forEach(addHandle);
-        empty.hidden = Boolean(root) || view.on();
+        empty.hidden = Boolean(root && usable(focus)) || view.on();
 
         drawSpaces();
-        tasks.replaceChildren(...Object.values(spaces).flatMap((s) => leaves(s.root)).map((id) => {
-            const b = document.createElement('button');
-            b.type = 'button';
-            b.textContent = nameOf(id);
-            b.setAttribute('aria-current', String(id === focus));
-            b.addEventListener('click', () => open(id));
-            return b;
-        }), moreTask);
-        if (!tiling.matches) tasks.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+        phoneBar.draw(inOrder().map((id) => ({ id, name: nameOf(id), icon: wins[id].dataset.icon ?? 'terminal' })), focus);
         document.title = root && focus !== 'home' ? `${nameOf(focus)} · Sreehari Anil` : 'Sreehari Anil';
-        placeKeyboard();
         save();
     }
 
@@ -341,14 +338,10 @@ const wm = (() => {
         desk.append(g);
     }
 
-    // The phone keyboard sits under whichever shell is on screen
+    // The phone keyboard sits under a terminal
     function placeKeyboard() {
         const id = ws().root && ws().focus;
-        const wasLinux = v86Mode;
-        v86Mode = Boolean(id) && isTerm(id);
-        const shell = v86Mode || id === 'fakesh';
-        document.body.classList.toggle('shell-open', shell);
-        if (isMobile() && shell && wasLinux !== v86Mode) updateMobileSuggestions(v86Mode ? 'linux' : 'mock');
+        document.body.classList.toggle('shell-open', Boolean(id) && isTerm(id));
     }
 
     // ---- actions ----
@@ -357,9 +350,9 @@ const wm = (() => {
     function enter(id) {
         if (view.still()) view.focus();
         else if (terms.has(id)) terms.get(id).focus();
-        else if (id === 'linux' && !vmBoot.hidden) vmBoot.focus();
+        else if (id === 'linux' && !vmBoot.hidden) vmBoot.focus({ preventScroll: true });
         else if (id === 'fakesh') input.focus({ preventScroll: true });
-        else if (id === 'projects') wins.projects.querySelector('.list button').focus();
+        else if (id === 'projects') wins.projects.querySelector('.list button').focus({ preventScroll: true });
         else wins[id].focus({ preventScroll: true });
     }
 
@@ -375,6 +368,7 @@ const wm = (() => {
     }
 
     function open(id, from) {
+        if (!usable(id)) id = 'linux';
         if (spaceOf(id)) { focus(id); return; }
         origin = from?.getBoundingClientRect() ?? null;
         place(id, HOME_SPACE[id] ?? current);
@@ -468,7 +462,7 @@ const wm = (() => {
             if (next) current = next;
         }
         render();
-        if (ws().root) enter(ws().focus); else document.getElementById('empty-open').focus();
+        if (inOrder().includes(ws().focus)) enter(ws().focus); else document.getElementById('empty-open').focus();
     }
 
     // Closed by hand, so it can be taken back for a few seconds. What runs in it keeps running until then.
@@ -570,7 +564,7 @@ const wm = (() => {
         if (id) spaces[n].focus = id;
         current = drawn = n;
         if (!view.leave(n)) return false;
-        if (ws().root) enter(ws().focus); else document.activeElement?.blur();
+        if (inOrder().includes(ws().focus)) enter(ws().focus); else document.activeElement?.blur();
         return true;
     }
     // Drop a window on another: they trade places, or it moves in next to it
@@ -751,9 +745,11 @@ const wm = (() => {
         const i = document.createElement('i');
         i.className = 'ms';
         i.setAttribute('aria-hidden', 'true');
-        i.textContent = name;
+        if (name === 'seashell') i.classList.add(name); else i.textContent = name; // the font has no such thing
         return i;
     };
+
+    const phoneBar = dock(document.getElementById('tasks'), (id) => open(id), icon);
 
     // What you opened lately comes first, so Alt+D and Enter goes back to the last thing
     let recent = [];
@@ -764,8 +760,8 @@ const wm = (() => {
     }
 
     function everything(q) {
-        const items = Object.entries(wins).map(([id, el]) => ({
-            icon: isTerm(id) ? 'terminal' : 'web_asset',
+        const items = Object.entries(wins).filter(([id]) => usable(id)).map(([id, el]) => ({
+            icon: el.dataset.icon ?? 'terminal',
             name: nameOf(id),
             also: el.dataset.name, // so `linux` still finds the terminal that has vim in it
             words: id === 'projects' ? 'work code' : id === 'home' ? 'about contact me' : id === 'credits' ? 'licenses sources thanks open source' : '',
