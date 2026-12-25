@@ -47,6 +47,9 @@
 [hidden], .hidden { display: none !important; }
 
 * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--primary) 55%, transparent) transparent; }
+html { -webkit-tap-highlight-color: transparent; } /* Chrome's blue squares */
+@media (hover: none) { button:active { opacity: .7; } } /* in their place */
+button, .ms, .logo { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; } /* holding one isn't selecting it */
 body { margin: 0; background: var(--raise); color: var(--text); font: 400 1.0625rem/1.55 var(--body); }
 button, input { font: inherit; color: inherit; }
 button { cursor: pointer; }
@@ -546,8 +549,11 @@ kbd { font: 400 .75em var(--mono); }
 .typing #lock-face { rotate: 40deg; }
 .open #lock-face { rotate: 400deg; }
 .lock-auth > b { font-size: 1.15rem; }
-.lock-box { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; width: 100%; height: 50px; margin-top: .4rem; border-radius: 25px; background: var(--raise); }
+.lock-box { position: relative; display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; width: 100%; height: 50px; margin-top: .4rem; border-radius: 25px; background: var(--raise); }
 .lock-box > .ms { justify-self: center; }
+/* Only there to be typed into. What you see are the shapes. 16px, or iPhones zoom in on it */
+.lock-box input { position: absolute; inset: 0 44px 0 0; width: calc(100% - 44px); padding: 0; border: 0; opacity: 0; font-size: 16px; cursor: text; }
+.lock-box:has(input:focus) { outline: 2px solid var(--primary); }
 .lock-box button { display: grid; place-content: center; width: 38px; height: 38px; padding: 0; border-radius: 50%; background: color-mix(in srgb, var(--primary) 22%, transparent); transition: border-radius .3s var(--ease); }
 .lock-box button:hover, .typing .lock-box button, .open .lock-box button { border-radius: 13px; background: var(--primary); color: var(--on-primary); }
 /* A long password runs off the left, so the newest end is always in view */
@@ -676,7 +682,7 @@ kbd { font: 400 .75em var(--mono); }
   .lock-acts { justify-self: center; }
   .toasts { top: var(--gap); }
   .dock { position: relative; display: flex; justify-content: space-around; padding: 0 5px; touch-action: none; user-select: none; -webkit-touch-callout: none; }
-  .bar .dock button, .bar .dock button[aria-current="true"] { position: relative; display: grid; flex: 1 1 0; place-content: center; container-type: inline-size; min-width: 0; max-width: 64px; height: 100%; padding: 0; background: none; color: var(--text); transition: color .2s, translate .25s var(--ease); -webkit-tap-highlight-color: transparent; }
+  .bar .dock button, .bar .dock button[aria-current="true"] { position: relative; display: grid; flex: 1 1 0; place-content: center; container-type: inline-size; min-width: 0; max-width: 64px; height: 100%; padding: 0; background: none; color: var(--text); transition: color .2s, translate .25s var(--ease); }
   .dock .ms { font-size: clamp(.8rem, 80cqi, 1.45rem); transition: scale .25s var(--ease); }
   .bar .dock:not(.sliding) button[aria-current="true"], .bar .dock button.over { color: var(--on-primary); }
   .dock button:active .ms { scale: .86; }

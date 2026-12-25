@@ -1072,6 +1072,7 @@ const desktop = (() => {
     // kept, never which ones, in case someone types a real password out of habit.
     const box = $('lock-box');
     const echo = $('echo');
+    const field = $('lock-key');
     const HINT = 'Any password works. So does none';
     const COLOURS = ['--primary', '--accent', '--text'];
     const SPRING = 'cubic-bezier(.2, 1.5, .35, 1)';
@@ -1114,6 +1115,8 @@ const desktop = (() => {
     function typing() {
         lock.classList.toggle('typing', typed > 0);
         box.classList.toggle('blank', typed === 0);
+        // Always one more than you've typed, so there's something to delete even at the start
+        field.value = '•'.repeat(typed + 1);
     }
     const clear = () => { alive().forEach((b) => rub(b, 180)); typing(); };
 
@@ -1258,7 +1261,7 @@ const desktop = (() => {
     }
 
     lock.addEventListener('keydown', (e) => {
-        if (e.key === 'Tab') return;
+        if (e.key === 'Tab' || ['Unidentified', 'Process'].includes(e.key)) return; // a phone, see below
         if (e.target.closest('button') && ['Enter', ' '].includes(e.key)) return; // the button does it
         if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key !== 'Backspace') return; // reload and friends
         if (/^F\d+$/.test(e.key)) return;
@@ -1270,6 +1273,18 @@ const desktop = (() => {
         else if (e.key === 'Backspace') { const b = alive().at(-1); if (b) { rub(b); typing(); } }
         else if ([...e.key].length === 1 && !e.altKey) { press(); typing(); }
     });
+    // Phones only open their keyboard for a text field, and many don't say which key it was. So this
+    // counts what's in the field instead, and typing() fills it with bullets again right away.
+    field.addEventListener('input', () => {
+        if (!opening) {
+            const more = [...field.value].length - typed - 1;
+            for (let i = 0; i < Math.min(more, 64); i++) press();
+            if (more < 0) alive().slice(more).forEach((b) => rub(b));
+            show($('lock-hint'), HINT);
+        }
+        typing();
+    });
+    field.addEventListener('click', () => field.setSelectionRange(99, 99)); // always type at the end
     lock.addEventListener('cancel', (e) => e.preventDefault());
     lock.addEventListener('click', (e) => { if (e.target === lock && !opening) clear(); });
     $('lock-go').addEventListener('click', unlock);
