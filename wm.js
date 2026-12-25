@@ -168,6 +168,7 @@ const wm = (() => {
 
         const single = !tiling.matches || full;
         const first = drawn === null;
+        if (first) document.documentElement.classList.remove('starting');
         // On a phone the windows are side by side, in the order they have on the bar
         const order = inOrder();
         const step = tiling.matches ? current - drawn : order.includes(alone) && focus !== fresh ? order.indexOf(focus) - order.indexOf(alone) : 0;
@@ -1183,6 +1184,7 @@ const wm = (() => {
     }
     addEventListener('hashchange', fromHash);
     setTimeout(fromHash); // once `wm` itself exists
+    removeEventListener('load', noDesktop); // see index.html
 
     return {
         open,

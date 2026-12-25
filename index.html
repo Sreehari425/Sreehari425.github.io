@@ -17,24 +17,41 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" id="tab-icon" href="data:,">
   <meta name="theme-color" content="#051d2a">
+  <script>
+    // Only the wallpaper shows until wm.js has put the windows in their places. If it never gets
+    // that far, the windows are still a page you can read
+    document.documentElement.classList.add('wm', 'starting');
+    function noDesktop() { document.documentElement.classList.remove('wm', 'starting'); }
+    addEventListener('load', noDesktop);
+    // Last visit's wallpaper and colours, before anything is drawn. The picture jumps the queue
+    var firstWall = { id: 'aurora' };
+    try {
+      const { id, scheme } = JSON.parse(localStorage.getItem('wallpaper'));
+      firstWall = { id, own: id === 'own' && localStorage.getItem('wallpaper-own') };
+      for (const [k, v] of Object.entries(scheme.vars)) document.documentElement.style.setProperty(k, v);
+    } catch { /* first visit */ }
+    firstWall.src = firstWall.own || `wallpapers/${firstWall.id}.svg`;
+    if (!firstWall.own) document.head.append(Object.assign(document.createElement('link'), { rel: 'preload', as: 'image', fetchPriority: 'high', href: firstWall.src }));
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Martian+Mono:wdth,wght@75..112.5,200..700&family=Schibsted+Grotesk:wght@400..800&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght,ROND@400..700,100&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,500,1,0&icon_names=apps,arrow_forward,arrow_outward,battery_2_bar,battery_4_bar,battery_alert,battery_charging_full,battery_full,bedtime,brightness_high,brightness_low,brightness_medium,chevron_left,chevron_right,clear_all,clear_night,cloud,coffee,do_not_disturb_on,favorite,foggy,folder,fullscreen,grid_view,history,home,light_mode,lock,memory,my_location,notifications,partly_cloudy_day,partly_cloudy_night,play_arrow,power_settings_new,rainy,restart_alt,sensors,sports_tennis,sunny,terminal,thunderstorm,tune,volume_down,volume_mute,volume_off,volume_up,wallpaper,weather_snowy,web_asset,wifi,wifi_off&display=block" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
-  <script>
-    document.documentElement.classList.add('wm');
-    // Last visit's colours, before anything is drawn
-    try {
-      const { scheme } = JSON.parse(localStorage.getItem('wallpaper'));
-      for (const [k, v] of Object.entries(scheme.vars)) document.documentElement.style.setProperty(k, v);
-    } catch { /* first visit */ }
-  </script>
   <script src="coi-serviceworker.js"></script>
 </head>
 <body>
   <div class="wallpaper" aria-hidden="true"></div>
+  <script>
+    // Up before the rest has loaded. theme.js takes over from here
+    {
+      const wall = document.createElement('div');
+      wall.dataset.wall = firstWall.id;
+      wall.style.backgroundImage = `url("${firstWall.src}")`;
+      document.querySelector('.wallpaper').append(wall);
+    }
+  </script>
 
   <header class="bar">
     <div class="left">

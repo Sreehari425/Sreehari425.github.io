@@ -72,6 +72,7 @@ a:hover::after { translate: .12em -.12em; }
 /* Without JavaScript the windows are just a page of sections */
 .win { margin: 1rem; background: var(--surface); }
 .wallpaper { display: none; }
+html:not(.wm) :is(.bar, .vm-panel) { display: none; }
 
 .wm, .wm body { height: 100%; overflow: hidden; }
 .wm body { overflow: clip; } /* or focusing a window that's still sliding in scrolls the page to it */
@@ -510,6 +511,9 @@ kbd { font: 400 .75em var(--mono); }
 /* Lock screen, laid out like Lucid's: the day on the left, the things that ask on the right */
 #desk, .bar { transition: opacity .4s, scale .6s cubic-bezier(.3, 0, .1, 1); }
 .locked :is(#desk, .bar) { opacity: 0; scale: .92; }
+/* Until the windows have their places. Then the desktop fades in */
+.starting body > :not(.wallpaper) { visibility: hidden; }
+.starting :is(#desk, .bar) { opacity: 0; }
 .locked .toasts { visibility: hidden; }
 /* Out of the bar while it is the lock screen */
 :is(.locked, .folding) .clock.pill { visibility: hidden; }

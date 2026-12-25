@@ -455,7 +455,7 @@ const theme = (() => {
 
     // ---- start ----
 
-    layer(current);
+    if (holder.firstChild?.dataset.wall !== current) { holder.replaceChildren(); layer(current); } // index.html got there first
     set(current)
         .catch(() => {}) // without the picture, the built-in colours stand
         .finally(() => requestAnimationFrame(() => root.classList.add('themed'))); // fade from here on
