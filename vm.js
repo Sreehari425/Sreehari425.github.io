@@ -28,7 +28,6 @@ const MAX_TERMS = 8;
 const BOOT_LIMIT = 120000;
 
 let emulator = null;
-let v86Mode = false;   // the focused window is a Linux terminal
 let vmState = 'off';   // off, loading, booting, running
 let vmApps = [];       // what the VM says it can run: { id, name, comment, min }
 let bootTimer = 0;

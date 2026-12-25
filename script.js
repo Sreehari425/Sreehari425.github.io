@@ -1,5 +1,5 @@
 // The fake shell. The real one lives in vm.js.
-// v86Mode says which of the two the on-screen keyboard types into.
+// The on-screen keyboard at the end is for that one: phones don't get this one.
 
 const screenEl = document.getElementById('screen');
 const output = document.getElementById('output');
@@ -549,10 +549,7 @@ function processCommand(cmd) {
                     addLine(quote);
                 } else {
                     CWD = newPath;
-                    if (!v86Mode) {
-                        const prompt = getPromptStr();
-                        promptEl.textContent = prompt;
-                    }
+                    promptEl.textContent = getPromptStr();
                 }
             } else if (target && target.type === 'file') {
                 addLine(`cd: not a directory: ${args[1]}`);
@@ -670,7 +667,7 @@ input.addEventListener('keydown', (e) => {
     }
 });
 
-// Focus input on click anywhere in terminal (works in both mock and Linux mode)
+// Focus input on click anywhere in terminal
 screenEl.addEventListener('click', (e) => {
     // Prevent focus stealing if user is selecting text
     if (window.getSelection().toString().trim().length > 0) return;
@@ -681,11 +678,7 @@ screenEl.addEventListener('click', (e) => {
     // Ignore clicks on the scrollbar
     if (e.offsetX > e.target.clientWidth) return;
 
-    if (v86Mode && focusedTerm()) {
-        focusedTerm().focus();
-    } else {
-        input.focus({ preventScroll: true });
-    }
+    input.focus({ preventScroll: true });
 });
 
 // Update prompt in HTML
@@ -702,6 +695,8 @@ function initKeyboard() {
         ['z', 'x', 'c', 'v', 'b', 'n', 'm', '⌫'],
         ['Tab', 'Space', '/', '-', '.', 'Enter']
     ];
+
+    const SENDS = { '⌫': '\x7f', Enter: '\n', Tab: '\t', Space: ' ' };
 
     layout.forEach(row => {
         const rowDiv = document.createElement('div');
@@ -720,44 +715,8 @@ function initKeyboard() {
                 e.preventDefault();
                 e.stopPropagation();
                 
-                if (key === '⌫') {
-                    if (v86Mode && emulator) {
-                        handleV86Input('\x7f');
-                    } else {
-                        input.value = input.value.slice(0, -1);
-                    }
-                } else if (key === 'Enter') {
-                    if (v86Mode && emulator) {
-                        handleV86Input('\n');
-                    } else {
-                        processCommand(input.value);
-                        input.value = '';
-                    }
-                } else if (key === 'Tab') {
-                    if (v86Mode && emulator) {
-                        handleV86Input('\t');
-                    } else {
-                        handleAutocomplete();
-                    }
-                } else if (key === 'Space') {
-                    if (v86Mode && emulator) {
-                        handleV86Input(' ');
-                    } else {
-                        input.value += ' ';
-                    }
-                } else {
-                    if (v86Mode && emulator) {
-                        handleV86Input(key);
-                    } else {
-                        input.value += key;
-                    }
-                }
-                
-                if (v86Mode && focusedTerm()) {
-                    focusedTerm().focus();
-                } else {
-                    input.focus({ preventScroll: true });
-                }
+                handleV86Input(SENDS[key] ?? key);
+                focusedTerm()?.focus();
             };
             rowDiv.appendChild(keyDiv);
         });
@@ -765,40 +724,21 @@ function initKeyboard() {
     });
 }
 
-function updateMobileSuggestions(mode) {
+function initSuggestions() {
+    const SENDS = { Esc: '\x1b', 'Ctrl+C': '\x03', 'Ctrl+Z': '\x1a', 'Ctrl+D': '\x04' };
     const suggestionsContainer = document.getElementById('suggestions');
-    if (!suggestionsContainer) return;
-    
     suggestionsContainer.classList.remove('hidden');
-    suggestionsContainer.innerHTML = '';
-    const commands = mode === 'linux' ? ['poweroff', 'ls', 'vi', 'Esc', 'Ctrl+C', 'Ctrl+Z', 'Ctrl+D'] : ['ls', 'help', 'whoami', 'uptime', 'gui'];
-    
-    commands.forEach(cmd => {
-        const span = document.createElement('button');
-        span.type = 'button';
-        span.className = 'suggestion-tag';
-        span.textContent = cmd;
-        span.onclick = () => {
-            if (mode === 'linux' && emulator) {
-                if (cmd === 'Esc') {
-                    handleV86Input('\x1b');
-                } else if (cmd === 'Ctrl+C') {
-                    handleV86Input('\x03');
-                } else if (cmd === 'Ctrl+Z') {
-                    handleV86Input('\x1a');
-                } else if (cmd === 'Ctrl+D') {
-                    handleV86Input('\x04');
-                } else {
-                    handleV86Input(cmd + '\n');
-                }
-                focusedTerm()?.focus();
-            } else {
-                processCommand(cmd);
-                input.value = '';
-                input.focus({ preventScroll: true });
-            }
+
+    ['poweroff', 'ls', 'vi', ...Object.keys(SENDS)].forEach(cmd => {
+        const tag = document.createElement('button');
+        tag.type = 'button';
+        tag.className = 'suggestion-tag';
+        tag.textContent = cmd;
+        tag.onclick = () => {
+            handleV86Input(SENDS[cmd] ?? `${cmd}\n`);
+            focusedTerm()?.focus();
         };
-        suggestionsContainer.appendChild(span);
+        suggestionsContainer.appendChild(tag);
     });
 }
 
@@ -806,14 +746,8 @@ function initMobileSupport() {
     if (!isMobile()) return;
     document.body.classList.add('is-mobile');
 
-    const suggestionsContainer = document.getElementById('suggestions');
-    suggestionsContainer.classList.remove('hidden');
-
-    // Prevent native keyboard from appearing
-    input.setAttribute('inputmode', 'none');
-
     initKeyboard();
-    updateMobileSuggestions('mock');
+    initSuggestions();
 
     // Probability-based roast
     const rand = Math.random();

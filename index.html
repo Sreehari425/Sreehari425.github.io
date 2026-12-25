@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Sreehari Anil</title>
   <meta name="description" content="Sreehari Anil writes operating systems and other low-level things. This site is a tiling window manager with a real Linux kernel in one of the tiles.">
   <meta property="og:type" content="website">
@@ -21,7 +21,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Martian+Mono:wdth,wght@75..112.5,200..700&family=Schibsted+Grotesk:wght@400..800&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght,ROND@400..700,100&display=swap" rel="stylesheet">
-  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,500,1,0&icon_names=apps,arrow_forward,arrow_outward,battery_2_bar,battery_4_bar,battery_alert,battery_charging_full,battery_full,bedtime,brightness_high,brightness_low,brightness_medium,chevron_left,chevron_right,clear_all,clear_night,cloud,coffee,do_not_disturb_on,foggy,fullscreen,grid_view,light_mode,lock,my_location,notifications,partly_cloudy_day,partly_cloudy_night,play_arrow,power_settings_new,rainy,restart_alt,sunny,terminal,thunderstorm,tune,volume_down,volume_mute,volume_off,volume_up,wallpaper,weather_snowy,web_asset,wifi,wifi_off&display=block" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,500,1,0&icon_names=apps,arrow_forward,arrow_outward,battery_2_bar,battery_4_bar,battery_alert,battery_charging_full,battery_full,bedtime,brightness_high,brightness_low,brightness_medium,chevron_left,chevron_right,clear_all,clear_night,cloud,coffee,do_not_disturb_on,favorite,foggy,folder,fullscreen,grid_view,history,home,light_mode,lock,memory,my_location,notifications,partly_cloudy_day,partly_cloudy_night,play_arrow,power_settings_new,rainy,restart_alt,sensors,sports_tennis,sunny,terminal,thunderstorm,tune,volume_down,volume_mute,volume_off,volume_up,wallpaper,weather_snowy,web_asset,wifi,wifi_off&display=block" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
   <script>
     document.documentElement.classList.add('wm');
@@ -41,7 +41,7 @@
       <button type="button" class="me" id="menu-open" aria-label="Open anything" title="Open anything (Alt D)"><b id="logo" class="logo"></b></button>
       <nav class="spaces pill" id="spaces" aria-label="Workspaces"></nav>
     </div>
-    <nav class="tasks" id="tasks" aria-label="Windows"></nav>
+    <nav class="dock" id="tasks" aria-label="Windows"></nav>
     <div class="clock pill">
       <button type="button" id="clock" popovertarget="calendar" title="Calendar and weather (Alt C)">
         <span id="clock-date" data-part="date"></span><b id="clock-time" data-part="time"></b><span class="clock-wx" data-wx-box hidden><i class="ms" data-wx="icon" data-part="sky" aria-hidden="true">cloud</i><span data-wx="temp" data-part="temp"></span></span>
@@ -57,7 +57,7 @@
   </header>
 
   <main id="desk">
-    <section class="win" data-win="home" aria-label="home">
+    <section class="win" data-win="home" data-icon="home" aria-label="home">
       <div class="pad home">
         <h1>Sreehari Anil</h1>
         <p class="big">I take systems apart and rebuild a smaller, stranger version.</p>
@@ -87,7 +87,7 @@
       </div>
     </section>
 
-    <section class="win dark" data-win="linux" aria-label="linux">
+    <section class="win dark" data-win="linux" data-icon="terminal" aria-label="linux">
       <div class="vm" id="v86-xterm-container"></div>
       <div class="vm-panel" id="vm-panel">
         <button type="button" class="power" id="vm-boot" aria-label="Boot Linux" title="Boot Linux"><i class="ms" aria-hidden="true">power_settings_new</i></button>
@@ -96,7 +96,7 @@
       </div>
     </section>
 
-    <section class="win" data-win="projects" aria-label="projects">
+    <section class="win" data-win="projects" data-icon="folder" aria-label="projects">
       <ul class="list">
         <li><button type="button" data-open="saeos"><b>saeos</b><span>A Unix-like operating system, from scratch</span></button></li>
         <li><button type="button" data-open="presenceforge"><b>presenceforge</b><span>Discord Rich Presence without the SDK</span></button></li>
@@ -105,7 +105,7 @@
       </ul>
     </section>
 
-    <section class="win" data-win="saeos" aria-label="saeos">
+    <section class="win" data-win="saeos" data-icon="memory" aria-label="saeos">
       <div class="pad saeos">
         <div>
           <h2>saeos</h2>
@@ -139,7 +139,7 @@
       </div>
     </section>
 
-    <section class="win" data-win="presenceforge" data-detail aria-label="presenceforge">
+    <section class="win" data-win="presenceforge" data-icon="sensors" data-detail aria-label="presenceforge">
       <div class="pad">
         <h2>presenceforge</h2>
         <p class="big">Show what your app is doing on Discord, without fighting the Discord SDK.</p>
@@ -159,7 +159,7 @@
       </div>
     </section>
 
-    <section class="win" data-win="q6w" data-detail aria-label="q6w">
+    <section class="win" data-win="q6w" data-icon="wallpaper" data-detail aria-label="q6w">
       <div class="pad">
         <h2>q6w</h2>
         <p class="big">Plays a video as your Wayland wallpaper.</p>
@@ -179,7 +179,7 @@
       </div>
     </section>
 
-    <section class="win" data-win="ping-pong" data-detail aria-label="ping-pong">
+    <section class="win" data-win="ping-pong" data-icon="sports_tennis" data-detail aria-label="ping-pong">
       <div class="pad">
         <h2>ping-pong</h2>
         <p class="big">Ping pong, with the ball and collisions in x86-64 assembly.</p>
@@ -197,7 +197,7 @@
       </div>
     </section>
 
-    <section class="win dark" data-win="fakesh" aria-label="fake shell">
+    <section class="win dark" data-win="fakesh" data-icon="seashell" aria-label="fake shell">
       <div class="screen" id="screen">
         <div id="output" class="output"></div>
         <div class="input-line">
@@ -207,7 +207,7 @@
       </div>
     </section>
 
-    <section class="win" data-win="history" aria-label="history">
+    <section class="win" data-win="history" data-icon="history" aria-label="history">
       <div class="pad">
         <h2>A portfolio that got out of hand</h2>
         <dl class="log">
@@ -221,7 +221,7 @@
       </div>
     </section>
 
-    <section class="win" data-win="credits" data-detail aria-label="credits">
+    <section class="win" data-win="credits" data-icon="favorite" data-detail aria-label="credits">
       <div class="pad credits">
         <h2>Credits</h2>
         <p class="big">None of this would exist without other people’s work. Thank you.</p>
@@ -436,6 +436,7 @@
   <script src="sound.js"></script>
   <script src="desk.js"></script>
   <script src="weather.js"></script>
+  <script src="dock.js"></script>
   <script src="wm.js"></script>
   <script src="story.js"></script>
 </body>
